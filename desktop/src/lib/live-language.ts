@@ -27,6 +27,8 @@ export function createLanguageGuard(expected: (string | null | undefined)[]) {
 	let lastHeard: string | null = null
 	let suspect: string | null = null
 	return {
+		/** The language heard last, if any. */
+		lastHeard: () => lastHeard,
 		/** null: keep the piece as it is. Otherwise, the language to transcribe it again in. */
 		judge(language: string | null): string | null {
 			if (!language) return null

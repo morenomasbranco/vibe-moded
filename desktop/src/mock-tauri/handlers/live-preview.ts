@@ -48,12 +48,27 @@ export const livePreviewHandlers: CommandHandlerMap = {
 		if (timer === null) timer = window.setInterval(tick, PIECE_MS)
 	},
 	set_live_preview_falling_behind: () => {},
+	// The words of the line being spoken: the first half of the next line, a moment later.
+	request_live_draft: () => {
+		window.setTimeout(() => {
+			const state = recorderHandlers.recording_state({}) as { state: string; sessionId?: string }
+			if (!enabled || state.state !== 'recording' || !state.sessionId || state.sessionId !== lastSession) return
+			emitMockEvent('record_live_draft', {
+				sessionId: state.sessionId,
+				index,
+				path: `/mock/live-preview/${state.sessionId}/draft-${String(index).padStart(5, '0')}.wav`,
+				offsetMs: index * PIECE_MS,
+				durationMs: 1000,
+			})
+		}, 700)
+	},
 	transcribe_live_preview: async (args) => {
 		const path = String((args?.options as { path?: string })?.path ?? '')
 		const piece = Number(/(\d+)\.wav$/.exec(path)?.[1] ?? 0)
 		await new Promise((resolve) => setTimeout(resolve, 600))
 		const [text] = MOCK_LIVE_LINES[piece % MOCK_LIVE_LINES.length]
-		return [{ start: 0, stop: 350, text: ` ${text}` }]
+		const spoken = path.includes('/draft-') ? text.split(' ').slice(0, Math.ceil(text.split(' ').length / 2)).join(' ') : text
+		return [{ start: 0, stop: 350, text: ` ${spoken}` }]
 	},
 	remove_live_piece: () => undefined,
 	discard_live_preview: () => undefined,

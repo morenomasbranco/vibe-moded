@@ -159,6 +159,7 @@ async fn main() -> Result<()> {
             recorder::recording_state,
             recorder::live_preview::set_live_preview,
             recorder::live_preview::set_live_preview_falling_behind,
+            recorder::live_preview::request_live_draft,
             cmd::live_transcribe::transcribe_live_preview,
             cmd::live_transcribe::remove_live_piece,
             cmd::live_transcribe::discard_live_preview,

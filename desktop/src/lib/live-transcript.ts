@@ -40,9 +40,18 @@ export interface LivePiece {
 	translationLanguage?: string
 }
 
+/** Added: the words of the piece still being spoken, shown until the piece itself is ready. */
+export interface LiveDraft {
+	index: number
+	offsetMs: number
+	text: string
+	translation?: string
+}
+
 export interface LiveTranscriptSnapshot {
 	sessionId: string | null
 	pieces: LivePiece[]
+	draft: LiveDraft | null
 	/** A piece is with the engine right now. */
 	transcribing: boolean
 	/** Why the preview cannot work (no model, engine failure), shown once in the panel. */
@@ -57,7 +66,7 @@ interface PiecePayload {
 	durationMs: number
 }
 
-const EMPTY: LiveTranscriptSnapshot = { sessionId: null, pieces: [], transcribing: false, error: null }
+const EMPTY: LiveTranscriptSnapshot = { sessionId: null, pieces: [], draft: null, transcribing: false, error: null }
 
 let snapshot: LiveTranscriptSnapshot = EMPTY
 const listeners = new Set<() => void>()
@@ -75,6 +84,11 @@ function updatePiece(sessionId: string, index: number, patch: Partial<LivePiece>
 function removePiece(sessionId: string, index: number) {
 	if (snapshot.sessionId !== sessionId) return
 	update({ pieces: snapshot.pieces.filter((piece) => piece.index !== index) })
+}
+
+/** Added: a piece is done, so the draft of it (or of an earlier one) has served. */
+function settleDraft(sessionId: string, index: number) {
+	if (snapshot.sessionId === sessionId && snapshot.draft && snapshot.draft.index <= index) update({ draft: null })
 }
 
 function subscribe(listener: () => void) {
@@ -139,6 +153,7 @@ function createRunner(deps: Deps) {
 	let translationErrorShown = false
 	let fallingBehind = false
 	let guard = createLanguageGuard([])
+	let recording = false
 
 	/** Added: pieces are short so the text follows the speaker; while two or more wait for the
 	 * engine they get longer, until it catches up. */
@@ -169,6 +184,10 @@ function createRunner(deps: Deps) {
 		return {
 			path,
 			...options,
+			// Added: live, the fastest decoding; the full transcription keeps the user's settings.
+			sampling_strategy: 'greedy' as const,
+			best_of: 1,
+			beam_size: undefined,
 			// Live, each piece is written in the language it was spoken in, whatever language the full
 			// transcription is set to: a fixed language makes the engine translate it, badly.
 			...(preference.modelMetadata?.capabilities.language_detection ? { lang: 'auto' } : {}),
@@ -240,9 +259,11 @@ function createRunner(deps: Deps) {
 						updatePiece(piece.sessionId, piece.index, { text })
 						translate(piece.sessionId, piece.index, text)
 					}
+					settleDraft(piece.sessionId, piece.index)
 				} catch (error) {
 					const code = typeof error === 'object' && error !== null && 'code' in error ? String((error as { code: unknown }).code) : ''
 					removePiece(piece.sessionId, piece.index)
+					settleDraft(piece.sessionId, piece.index)
 					// Busy: a file is being transcribed; the piece is skipped, nothing is wrong.
 					if (code !== 'busy') {
 						console.error('live transcription failed:', error)
@@ -256,7 +277,57 @@ function createRunner(deps: Deps) {
 			running = false
 			setFallingBehind(false)
 			update({ transcribing: false })
+			requestDraft()
 		}
+	}
+
+	/** Added: with nothing waiting, ask the recorder for the words being spoken right now. */
+	function requestDraft() {
+		if (!recording || running || queue.length > 0 || !snapshot.sessionId || !deps.settings().enabled) return
+		void invoke('request_live_draft').catch(() => {})
+	}
+
+	/** Added: transcribe a draft, unless a real piece came first; pieces always go first. */
+	async function runDraft(draft: PiecePayload) {
+		if (running || queue.length > 0 || snapshot.sessionId !== draft.sessionId) {
+			void invoke('remove_live_piece', { path: draft.path }).catch(() => {})
+			return
+		}
+		running = true
+		try {
+			await ensureModel(draft.sessionId)
+			const draftOptions = await options(draft.path)
+			const heard = guard.lastHeard()
+			const lang = 'lang' in draftOptions && draftOptions.lang === 'auto' && heard ? heard : draftOptions.lang
+			const text = piecesText(await invoke<Segment[]>('transcribe_live_preview', { options: { ...draftOptions, lang } }))
+			const done = snapshot.pieces.some((piece) => piece.index >= draft.index && piece.text !== null)
+			if (snapshot.sessionId !== draft.sessionId || done) return
+			if (!text || HALLUCINATIONS.test(text)) {
+				update({ draft: null })
+				return
+			}
+			update({ draft: { index: draft.index, offsetMs: draft.offsetMs, text } })
+			translateDraft(draft.sessionId, draft.index, text)
+		} catch {
+			// A draft is only a preview of a preview: the piece will follow.
+		} finally {
+			running = false
+			if (queue.length > 0) void run()
+			else window.setTimeout(requestDraft, 150)
+		}
+	}
+
+	/** Added: offline translation is quick enough to follow the draft too. */
+	function translateDraft(sessionId: string, index: number, text: string) {
+		const settings = deps.translation()
+		if (!settings.auto || !settings.live || !settings.targetLanguage.trim() || engineOf(settings) !== 'offline') return
+		void translateLivePiece(text, settings.targetLanguage, sessionId)
+			.then((translation) => {
+				if (snapshot.sessionId === sessionId && snapshot.draft?.index === index && snapshot.draft.text === text) {
+					update({ draft: { ...snapshot.draft, translation } })
+				}
+			})
+			.catch(() => {})
 	}
 
 	return {
@@ -269,9 +340,12 @@ function createRunner(deps: Deps) {
 			const preference = deps.preference()
 			guard = createLanguageGuard([preference.modelOptions.lang, 'en', deps.translation().targetLanguage])
 			update({ ...EMPTY, sessionId })
+			recording = true
+			window.setTimeout(requestDraft, 1_000)
 		},
 		/** The recording stopped: what was not transcribed yet is dropped, the text stays on screen. */
 		end(sessionId: string) {
+			recording = false
 			const dropped = queue.filter((piece) => piece.sessionId === sessionId)
 			queue = queue.filter((piece) => piece.sessionId !== sessionId)
 			if (dropped.length > 0 && snapshot.sessionId === sessionId) {
@@ -279,6 +353,9 @@ function createRunner(deps: Deps) {
 				update({ pieces: snapshot.pieces.filter((piece) => !indexes.has(piece.index)) })
 			}
 			void invoke('discard_live_preview', { sessionId }).catch(() => {})
+		},
+		draft(payload: PiecePayload) {
+			void runDraft(payload)
 		},
 		add(piece: PiecePayload) {
 			if (!deps.settings().enabled || snapshot.sessionId !== piece.sessionId) {
@@ -334,9 +411,14 @@ export function useLiveTranscriptService(controller: RecordingController, prefer
 			if (event.payload.sessionId === current) runner.add(event.payload)
 			else void invoke('discard_live_preview', { sessionId: event.payload.sessionId }).catch(() => {})
 		})
+		const unlistenDraft = listen<PiecePayload>('record_live_draft', (event) => {
+			if (event.payload.sessionId === current) runner.draft(event.payload)
+			else void invoke('remove_live_piece', { path: event.payload.path }).catch(() => {})
+		})
 		return () => {
 			unsubscribe()
 			void unlisten.then((stop) => stop())
+			void unlistenDraft.then((stop) => stop())
 		}
 	}, [controller])
 }

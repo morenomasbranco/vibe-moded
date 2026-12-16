@@ -48,6 +48,9 @@ const LIVE_PREVIEW_FOLDER: &str = "live-preview";
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
 static FALLING_BEHIND: AtomicBool = AtomicBool::new(false);
+static DRAFT_WANTED: AtomicBool = AtomicBool::new(false);
+/// Added: a draft is only worth it once this much audio is waiting for the next cut.
+const MIN_DRAFT_SECONDS: f32 = 0.8;
 
 /// The app's switch for the live preview. Read on every chunk, so it applies mid-recording too.
 #[tauri::command]
@@ -64,6 +67,13 @@ pub fn enabled() -> bool {
 #[tauri::command]
 pub fn set_live_preview_falling_behind(behind: bool) {
     FALLING_BEHIND.store(behind, Ordering::SeqCst);
+}
+
+/// Added: the app is idle and asks for a draft — the audio of the piece that is still growing —
+/// so the words show while they are spoken; the piece, once cut, replaces it.
+#[tauri::command]
+pub fn request_live_draft() {
+    DRAFT_WANTED.store(true, Ordering::SeqCst);
 }
 
 fn pace() -> Pace {
@@ -258,6 +268,15 @@ impl Tap {
         self.scratch = scratch;
     }
 
+    /// Added: the audio waiting for the next cut, as a piece that is not cut.
+    pub fn draft(&self) -> Option<Piece> {
+        (self.mixed.len() >= seconds(MIN_DRAFT_SECONDS)).then(|| Piece {
+            index: self.next_index,
+            offset_frames: self.base,
+            samples: self.mixed.iter().map(|sample| sample.clamp(-1.0, 1.0)).collect(),
+        })
+    }
+
     /// A piece, if one is ready to be cut.
     pub fn poll(&mut self) -> Option<Piece> {
         let at = cut_point(&self.mixed, pace())?;
@@ -326,13 +345,22 @@ impl Publisher {
     }
 
     pub fn publish(&self, piece: Piece) {
+        self.send(piece, "record_live_preview", "");
+    }
+
+    /// Added: a draft goes out as `record_live_draft`, in a file of its own.
+    pub fn publish_draft(&self, piece: Piece) {
+        self.send(piece, "record_live_draft", "draft-");
+    }
+
+    fn send(&self, piece: Piece, event: &'static str, prefix: &'static str) {
         if !has_signal(&piece.samples) {
             return;
         }
         let app = self.app.clone();
         let session_id = self.session_id.clone();
         std::thread::spawn(move || {
-            let path = preview_root().join(&session_id).join(format!("{:05}.wav", piece.index));
+            let path = preview_root().join(&session_id).join(format!("{prefix}{:05}.wav", piece.index));
             if let Err(error) = write_wav(&path, &piece.samples) {
                 tracing::warn!("live preview: could not write {}: {error}", path.display());
                 return;
@@ -344,7 +372,7 @@ impl Publisher {
                 "offsetMs": piece.offset_frames * 1000 / u64::from(PREVIEW_RATE),
                 "durationMs": piece.samples.len() as u64 * 1000 / u64::from(PREVIEW_RATE),
             });
-            app.emit_to("main", "record_live_preview", payload).ok();
+            app.emit_to("main", event, payload).ok();
         });
     }
 }
@@ -386,6 +414,12 @@ impl super::Session {
             let mut preview = preview.borrow_mut();
             while let Some(piece) = preview.tap.poll() {
                 preview.publisher.publish(piece);
+            }
+            if DRAFT_WANTED.load(Ordering::SeqCst) && enabled() {
+                if let Some(draft) = preview.tap.draft() {
+                    DRAFT_WANTED.store(false, Ordering::SeqCst);
+                    preview.publisher.publish_draft(draft);
+                }
             }
         }
     }
@@ -489,6 +523,18 @@ mod tests {
         let speech = tone(16_000, 1, 7.0, 0.3);
         assert!(cut_point(&speech, QUICK).is_some());
         assert_eq!(cut_point(&speech, RELAXED), None, "continuous speech waits for the relaxed maximum");
+    }
+
+    #[test]
+    fn a_draft_is_the_audio_still_waiting_for_its_cut() {
+        let mut tap = Tap::new(&[format(16_000, 1)]);
+        tap.push(0, 0, &bytes(&tone(16_000, 1, 0.5, 0.3)), true);
+        assert_eq!(tap.draft(), None, "too short to be worth a request");
+        tap.push(0, 500_000_000, &bytes(&tone(16_000, 1, 1.0, 0.3)), true);
+        let draft = tap.draft().expect("a draft");
+        assert_eq!(draft.index, 0);
+        assert_eq!(draft.samples.len(), tap.mixed.len());
+        assert_eq!(tap.poll(), None, "a draft cuts nothing");
     }
 
     #[test]

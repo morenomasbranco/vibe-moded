@@ -16,7 +16,7 @@ import { usePreferenceProvider } from '~/providers/preference'
 export default function LiveTranscriptPanel() {
 	const [settings] = useLiveTranscriptSettings()
 	const preference = usePreferenceProvider()
-	const { pieces, transcribing, error } = useLiveTranscript()
+	const { pieces, draft, transcribing, error } = useLiveTranscript()
 	const [copied, setCopied] = useState(false)
 	const scrollRef = useRef<HTMLDivElement>(null)
 	const stickRef = useRef(true)
@@ -25,7 +25,7 @@ export default function LiveTranscriptPanel() {
 	useEffect(() => {
 		const element = scrollRef.current
 		if (element && stickRef.current) element.scrollTop = element.scrollHeight
-	}, [pieces])
+	}, [pieces, draft])
 
 	if (!settings.enabled) return null
 
@@ -69,7 +69,9 @@ export default function LiveTranscriptPanel() {
 							{formatElapsed(Math.floor(piece.offsetMs / 1000))}
 						</span>
 						<div className="min-w-0 flex-1 space-y-0.5">
-							{piece.text === null ? (
+							{piece.text === null && draft?.index === piece.index ? (
+								<DraftText text={draft.text} translation={draft.translation} />
+							) : piece.text === null ? (
 								<span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
 									<Spinner className="h-3 w-3" />…
 								</span>
@@ -90,9 +92,29 @@ export default function LiveTranscriptPanel() {
 						</div>
 					</div>
 				))}
+				{draft && !pieces.some((piece) => piece.index >= draft.index) && (
+					<div className="flex gap-2.5">
+						<span dir="ltr" className="mt-0.5 shrink-0 font-mono text-[10px] text-muted-foreground/70 tabular-nums">
+							{formatElapsed(Math.floor(draft.offsetMs / 1000))}
+						</span>
+						<div className="min-w-0 flex-1 space-y-0.5">
+							<DraftText text={draft.text} translation={draft.translation} />
+						</div>
+					</div>
+				)}
 				{error && <p className="text-xs text-destructive">{error}</p>}
 			</div>
 		</div>
+	)
+}
+
+/** Added: the words being spoken, lighter until their piece is transcribed for good. */
+function DraftText({ text, translation }: { text: string; translation?: string }) {
+	return (
+		<>
+			<p className="text-sm leading-6 text-foreground/55">{text}</p>
+			{translation && translation !== text && <p className="text-sm leading-6 text-primary/55">{translation}</p>}
+		</>
 	)
 }
 
