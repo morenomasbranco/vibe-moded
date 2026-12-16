@@ -252,7 +252,8 @@ export interface OfflineOptions {
 /**
  * Translate each text into `target`, one result per text in the same order. Texts already in
  * that language come back unchanged. The first use of a language downloads its files. Into
- * European Portuguese, the result is adapted by `toEuropeanPortuguese`.
+ * European Portuguese, the result is adapted by `toEuropeanPortuguese`, and so is Portuguese
+ * speech (a Brazilian speaker), which needs no engine.
  */
 export async function translateOffline(texts: string[], target: string, options: OfflineOptions = {}): Promise<string[]> {
 	const targetCode = mozillaCode(target)
@@ -260,7 +261,7 @@ export async function translateOffline(texts: string[], target: string, options:
 	const given = options.source && options.source !== 'auto' ? mozillaCode(options.source) : null
 	const source = given ?? (await detectLanguage(options.sample ?? texts.join('\n')))
 	if (!source) throw new OfflineTranslationError('unknown_language', 'The language of the transcript could not be recognised')
-	if (source === targetCode) return [...texts]
+	if (source === targetCode) return isEuropeanPortuguese(target) ? texts.map(toEuropeanPortuguese) : [...texts]
 	return serialized(async () => {
 		const files = await withDownloadNotice(() =>
 			invoke<OfflineFiles>('offline_translation_files', { source, target: targetCode }).catch((error: unknown) => {

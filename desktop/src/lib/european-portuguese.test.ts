@@ -28,6 +28,7 @@ const ADAPTED: [string, string][] = [
 	['Eles estão discutindo as novas regras para o metrô e os caminhões.', 'Eles estão a discutir as novas regras para o metro e os camiões.'],
 	['Dê uma olhada na foto em anexo e me dê sua opinião.', 'Dê uma vista de olhos na foto em anexo e dê-me a sua opinião.'],
 	['A situação econômica é boa e o gênero não importa.', 'A situação económica é boa e o género não importa.'],
+	['O aplicativo novo mostra a tela inteira.', 'A aplicação nova mostra o ecrã inteiro.'],
 	['Me ligue quando estiver indo para casa.', 'Ligue-me quando estiver a ir para casa.'],
 ]
 

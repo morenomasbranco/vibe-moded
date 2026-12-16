@@ -41,6 +41,14 @@ describe('offline translation', () => {
 		expect(invoke).not.toHaveBeenCalled()
 	})
 
+	it('turns Brazilian Portuguese speech into European Portuguese, without downloading anything', async () => {
+		invoke.mockClear()
+		const brazilian = ['Você pode compartilhar sua tela? Estamos testando o aplicativo novo com os usuários.']
+		expect(await translateOffline(brazilian, 'pt-PT')).toEqual(['Pode partilhar o seu ecrã? Estamos a testar a aplicação nova com os utilizadores.'])
+		expect(await translateOffline(brazilian, 'pt-BR')).toEqual(brazilian)
+		expect(invoke).not.toHaveBeenCalled()
+	})
+
 	it('reports a target it cannot translate into', async () => {
 		await expect(translateOffline(['Hello there, how are you today?'], 'Klingon')).rejects.toMatchObject({ code: 'unsupported_language' })
 	})

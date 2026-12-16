@@ -258,6 +258,19 @@ const TO_FEMININE: Record<string, string> = Object.fromEntries(
 TO_FEMININE.ao = 'à'
 TO_FEMININE.aos = 'às'
 
+/** Common adjectives right after a noun whose gender changed: "aplicativo novo" → "aplicação nova". */
+const ADJECTIVE_AFTER = new RegExp(
+	`^(\\s+)(nov|velh|antig|inteir|cert|errad|própri|primeir|últim|mesm|pequen|gratuit|complet|favorit|únic|tod|lind|bonit|car|barat|rápid|lent|públic|privad|específic|básic|prátic|ótim|oficios|perfeit|pront|abert|fechad|lotad|vazi|chei)(o|a)(s?)${END}`,
+	'iu',
+)
+
+function regenderAfter(after: string, gender: Gender) {
+	const match = ADJECTIVE_AFTER.exec(after)
+	if (!match) return null
+	const [whole, space, stem, , plural] = match
+	return { length: whole.length, text: `${space}${stem}${gender === 'm' ? 'o' : 'a'}${plural}` }
+}
+
 /** Up to two words before a noun whose gender changed: "da sua tela" → "do seu ecrã". */
 function regender(before: string, gender: Gender) {
 	const table = gender === 'm' ? TO_MASCULINE : TO_FEMININE
@@ -299,6 +312,11 @@ function vocabulary(text: string) {
 			// When the noun's gender changes, so do the words before it: "da tela" → "do ecrã".
 			rebuilt += (gender ? regender(before, gender) : before) + withCaseOf(match[0], european)
 			last = index + match[0].length
+			const adjective = gender ? regenderAfter(result.slice(last), gender) : null
+			if (adjective) {
+				rebuilt += adjective.text
+				last += adjective.length
+			}
 		}
 		result = rebuilt + result.slice(last)
 	}
