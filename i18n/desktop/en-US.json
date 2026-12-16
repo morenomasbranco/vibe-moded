@@ -835,6 +835,9 @@
 	"translationOfflineShort": "Free translation on this computer (Mozilla). Change it in Settings → Translation.",
 	"translationFailed": "Translation failed",
 	"translationShowOriginal": "Show original",
+	"liveCopyBoth": "Copy all",
+	"liveCopyOriginal": "Copy original",
+	"liveCopyTranslation": "Copy translation",
 	"translationOriginal": "Original",
 	"translationEmpty": "No translation yet. Use Translate in the toolbar, or turn on automatic translation."
 }

@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { m } from '~/paraglide/messages.js'
 import { Popover, PopoverContent, PopoverTrigger } from '~/components/ui/popover'
 import { Spinner } from '~/components/ui/spinner'
-import { liveTranscriptText, useLiveTranscript } from '~/lib/live-transcript'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '~/components/ui/dropdown-menu'
+import { liveTranscriptText, useLiveTranscript, type LiveCopyPart } from '~/lib/live-transcript'
 import { formatElapsed } from '~/lib/recording-messages'
 import { useLiveTranscriptSettings } from '~/lib/translation'
 import { usePreferenceProvider } from '~/providers/preference'
@@ -29,8 +30,10 @@ export default function LiveTranscriptPanel() {
 
 	if (!settings.enabled) return null
 
-	async function copy() {
-		const text = liveTranscriptText(pieces)
+	const translated = pieces.some((piece) => Boolean(piece.translation?.trim()))
+
+	async function copy(part: LiveCopyPart) {
+		const text = liveTranscriptText(pieces, part)
 		if (!text) return
 		await clipboard.writeText(text)
 		setCopied(true)
@@ -46,13 +49,19 @@ export default function LiveTranscriptPanel() {
 				</span>
 				<span className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{m.liveTranscript()}</span>
 				{transcribing && <Spinner className="h-3 w-3 text-muted-foreground" />}
-				<button
-					type="button"
-					onClick={() => void copy()}
-					aria-label={m.copy()}
-					className="ms-auto cursor-pointer rounded-md p-1 text-muted-foreground hover:text-foreground">
-					{copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-				</button>
+				{/* Added: copy everything, only the original, or only the translation. */}
+				<DropdownMenu>
+					<DropdownMenuTrigger asChild>
+						<button type="button" aria-label={m.copy()} className="ms-auto cursor-pointer rounded-md p-1 text-muted-foreground hover:text-foreground">
+							{copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+						</button>
+					</DropdownMenuTrigger>
+					<DropdownMenuContent align="end">
+						{translated && <DropdownMenuItem onClick={() => void copy('both')}>{m.liveCopyBoth()}</DropdownMenuItem>}
+						<DropdownMenuItem onClick={() => void copy('original')}>{m.liveCopyOriginal()}</DropdownMenuItem>
+						{translated && <DropdownMenuItem onClick={() => void copy('translation')}>{m.liveCopyTranslation()}</DropdownMenuItem>}
+					</DropdownMenuContent>
+				</DropdownMenu>
 			</div>
 			<div
 				ref={scrollRef}

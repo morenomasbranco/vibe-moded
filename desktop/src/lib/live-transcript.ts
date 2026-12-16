@@ -100,12 +100,23 @@ export function useLiveTranscript() {
 	return useSyncExternalStore(subscribe, () => snapshot)
 }
 
-/** Whole live transcript as plain text, for copying: each piece as heard, its translation under it. */
-export function liveTranscriptText(pieces: LivePiece[]) {
+/** What Copy takes from the live transcript: everything, only what was said, or only its translation. */
+export type LiveCopyPart = 'both' | 'original' | 'translation'
+
+/**
+ * Whole live transcript as plain text, for copying: each piece as heard, its translation under it.
+ * Added: or only one of the two; a piece already in the target language is its own translation.
+ */
+export function liveTranscriptText(pieces: LivePiece[], part: LiveCopyPart = 'both') {
+	const lines = (piece: LivePiece) => {
+		if (part === 'original') return [piece.text]
+		if (part === 'translation') return [piece.translation?.trim() ? piece.translation : piece.text]
+		return [piece.text, piece.translation !== piece.text ? piece.translation : null]
+	}
 	return pieces
-		.map((piece) => [piece.text, piece.translation].filter((text): text is string => Boolean(text?.trim())).join('\n'))
+		.map((piece) => lines(piece).filter((text): text is string => Boolean(text?.trim())).join('\n'))
 		.filter(Boolean)
-		.join('\n\n')
+		.join(part === 'both' ? '\n\n' : '\n')
 }
 
 function piecesText(segments: Segment[]) {

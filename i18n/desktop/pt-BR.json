@@ -835,6 +835,9 @@
 	"translationOfflineShort": "Tradução gratuita neste computador (Mozilla). Pode mudar em Configurações → Tradução.",
 	"translationFailed": "A tradução falhou",
 	"translationShowOriginal": "Mostrar original",
+	"liveCopyBoth": "Copiar tudo",
+	"liveCopyOriginal": "Copiar original",
+	"liveCopyTranslation": "Copiar tradução",
 	"translationOriginal": "Original",
 	"translationEmpty": "Ainda não há tradução. Use Traduzir na barra de ferramentas ou ative a tradução automática."
 }
