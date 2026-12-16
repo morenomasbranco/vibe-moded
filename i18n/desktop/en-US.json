@@ -811,7 +811,7 @@
 	"liveOriginal": "Original",
 	"liveBoth": "Both",
 	"liveTranscriptEnable": "Transcribe while recording",
-	"liveTranscriptEnableDescription": "Shows the transcript in real time while a recording is running. The full transcript is still made from the whole recording when it stops.",
+	"liveTranscriptEnableDescription": "Shows the transcript in real time while a recording is running. When it stops, the whole recording is transcribed as usual, and the final translation is made from that transcript.",
 	"liveTranslationFailed": "Live translation failed. Check the AI connection in Settings → AI Assistant.",
 	"translating": "Translating…",
 	"translationSection": "Translation",

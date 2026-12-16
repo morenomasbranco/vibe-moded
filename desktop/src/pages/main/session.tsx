@@ -11,6 +11,7 @@ import { notifyTranscriptsChanged } from '~/lib/transcripts-store'
 import type { NamedPath, ProjectSource } from '~/lib/types'
 import { useConfirmExit } from '~/lib/use-confirm-exit'
 import { isLive } from '~/lib/recording-controller'
+import { useLiveTranscriptSettings } from '~/lib/translation'
 import { useRecordingController } from '~/providers/recording'
 import { usePreferenceProvider, type Preference } from '~/providers/preference'
 import { useAudioDownload } from '~/pages/home/hooks/use-audio-download'
@@ -78,14 +79,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 	useEffect(() => {
 		enqueueRef.current = queue.enqueue
 	}, [queue.enqueue])
+	const [liveTranscript] = useLiveTranscriptSettings()
+	// Added: with the live transcript or automatic translation on, a recording is transcribed in full
+	// as soon as it stops. The final transcript, and its translation, come from that, not from the
+	// live pieces.
+	const transcribeRecordings = preference.autoTranscribeAfterRecording || liveTranscript.enabled || translations.settings.auto
 	const recordingCompletionRef = useRef({
 		hydrate: queue.hydrate,
 		transcribeJob: queue.transcribeJob,
-		preference,
+		transcribeRecordings,
 	})
 	useEffect(() => {
-		recordingCompletionRef.current = { hydrate: queue.hydrate, transcribeJob: queue.transcribeJob, preference }
-	}, [preference, queue.hydrate, queue.transcribeJob])
+		recordingCompletionRef.current = { hydrate: queue.hydrate, transcribeJob: queue.transcribeJob, transcribeRecordings }
+	}, [transcribeRecordings, queue.hydrate, queue.transcribeJob])
 
 	const enqueuePaths = useCallback(
 		async (paths: string[], source: ProjectSource) => {
@@ -142,7 +148,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 	// that same project, so a failed or disabled transcription never costs the user the audio.
 	useEffect(() => {
 		recordingController.setSavedHandler((saved) => {
-			const { preference: current, hydrate, transcribeJob } = recordingCompletionRef.current
+			const { transcribeRecordings: transcribe, hydrate, transcribeJob } = recordingCompletionRef.current
 			notifyTranscriptsChanged()
 			if (!saved.open) return
 			setPanel('none')
@@ -151,7 +157,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 			if (saved.recovered) {
 				// An interrupted recording opens by itself with its banner; it is never transcribed unasked.
 				setRecoveredRecordings((previous) => ({ ...previous, [jobId]: { startedAt: saved.startedAt, durationMs: saved.durationMs } }))
-			} else if (current.autoTranscribeAfterRecording) {
+			} else if (transcribe) {
 				transcribeJob(jobId)
 			}
 		})

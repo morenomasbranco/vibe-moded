@@ -811,7 +811,7 @@
 	"liveOriginal": "Original",
 	"liveBoth": "Ambos",
 	"liveTranscriptEnable": "Transcrever durante a gravação",
-	"liveTranscriptEnableDescription": "Mostra a transcrição em tempo real enquanto a gravação decorre. A transcrição completa continua a ser feita a partir de toda a gravação quando ela termina.",
+	"liveTranscriptEnableDescription": "Mostra a transcrição em tempo real enquanto a gravação decorre. Quando a gravação termina, é transcrita por inteiro, como na aplicação original, e a tradução final é feita a partir dessa transcrição.",
 	"liveTranslationFailed": "A tradução em tempo real falhou. Verifique a ligação de IA em Configurações → Assistente de IA.",
 	"translating": "A traduzir…",
 	"translationSection": "Tradução",
