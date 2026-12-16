@@ -3,11 +3,12 @@ import * as fs from '@tauri-apps/plugin-fs'
 import { getLocale } from '~/paraglide/runtime.js'
 import { inputBudgetBytes, outputTokens, utf8Bytes, type AiClient } from './ai'
 import { usePersisted } from './config-store'
+import { translateOffline } from './offline-translation'
 import type { Segment } from './transcript'
 
 /**
- * Automatic translation of transcripts into a language the user picks, with the AI connection
- * configured in Settings → AI (Claude, an OpenAI-compatible server, or Ollama for fully local).
+ * Automatic translation of transcripts into a language the user picks, with Mozilla's free engine
+ * on this computer (`offline-translation.ts`) or the AI connection configured in Settings → AI.
  *
  * The translation is kept line by line, with the timing of the line it translates, so it reads
  * like the transcript and exports as subtitles. It is stored beside the project
@@ -24,6 +25,15 @@ export interface TranslationSettings {
 	targetLanguage: string
 	/** Also translate the live transcript while recording. */
 	live: boolean
+	/** Which translates: Mozilla's free engine on this computer (default) or the AI connection. */
+	engine?: TranslationEngine
+}
+
+export type TranslationEngine = 'offline' | 'ai'
+
+/** Settings saved before the engine choice existed use the free one. */
+export function engineOf(settings: TranslationSettings): TranslationEngine {
+	return settings.engine ?? 'offline'
 }
 
 export interface LiveTranscriptSettings {
@@ -31,7 +41,7 @@ export interface LiveTranscriptSettings {
 	enabled: boolean
 }
 
-export const DEFAULT_TRANSLATION_SETTINGS: TranslationSettings = { auto: false, targetLanguage: 'pt-PT', live: true }
+export const DEFAULT_TRANSLATION_SETTINGS: TranslationSettings = { auto: false, targetLanguage: 'pt-PT', live: true, engine: 'offline' }
 export const DEFAULT_LIVE_TRANSCRIPT_SETTINGS: LiveTranscriptSettings = { enabled: true }
 
 export function useTranslationSettings() {
@@ -231,6 +241,33 @@ export async function translateSegments(
 		contextTokens,
 		onProgress,
 	)
+	return segmentsTranslation(segments, lines, targetLanguage)
+}
+
+/**
+ * The same with the free engine on this computer: the lines go in groups, so a long transcript
+ * shows progress; the language spoken is recognised from the whole transcript.
+ */
+export async function translateSegmentsOffline(
+	segments: Segment[],
+	targetLanguage: string,
+	onProgress?: (progress: TranslateProgress) => void,
+	groupSize = 40,
+): Promise<Translation> {
+	const texts = segments.map((segment) => segment.text)
+	const sample = texts.join('\n')
+	const lines: string[] = []
+	const total = Math.max(1, Math.ceil(texts.length / groupSize))
+	for (let done = 0; done < total; done++) {
+		onProgress?.({ done, total })
+		lines.push(...(await translateOffline(texts.slice(done * groupSize, (done + 1) * groupSize), targetLanguage, { sample })))
+	}
+	onProgress?.({ done: total, total })
+	return segmentsTranslation(segments, lines, targetLanguage)
+}
+
+/** A translation that keeps each line's timing and speaker. */
+export function segmentsTranslation(segments: Segment[], lines: string[], targetLanguage: string): Translation {
 	return {
 		version: 1,
 		language: targetLanguage,

@@ -827,6 +827,14 @@
 	"translationOtherLanguagePlaceholder": "Nome da língua, ex.: Esperanto",
 	"translationUsesAi": "A tradução usa a ligação de IA em Configurações → Assistente de IA (Claude, compatível com OpenAI, ou Ollama para ficar totalmente offline).",
 	"translationOpenAi": "Abrir configurações de IA",
+	"liveTranslationFailedOffline": "A tradução em tempo real falhou. A tradução gratuita precisa dos ficheiros da língua, transferidos uma vez com ligação à internet.",
+	"translationDownloading": "A transferir os ficheiros de tradução desta língua ({megabytes} MB, só da primeira vez)… {percent}%",
+	"translationEngine": "Traduzir com",
+	"translationEngineOffline": "Tradução gratuita neste computador (Mozilla)",
+	"translationEngineAi": "Assistente de IA",
+	"translationOfflineNote": "Gratuita e privada: o motor de tradução da Mozilla (o do Firefox) corre neste computador, sem conta nem chave. Da primeira vez que uma língua é usada, os ficheiros dela (cerca de 40 MB) são transferidos; depois funciona sem internet.",
+	"translationOfflineUnsupported": "A tradução gratuita ainda não inclui {language}. Escolha outra língua ou traduza com o Assistente de IA.",
+	"translationOfflineShort": "Tradução gratuita neste computador (Mozilla). Pode mudar em Configurações → Tradução.",
 	"translationFailed": "A tradução falhou",
 	"translationEmpty": "Ainda não há tradução. Use Traduzir na barra de ferramentas ou ative a tradução automática."
 }

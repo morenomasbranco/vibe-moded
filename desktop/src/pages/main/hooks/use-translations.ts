@@ -3,9 +3,11 @@ import { toast } from 'sonner'
 import { m } from '~/paraglide/messages.js'
 import { createClient } from '~/lib/ai'
 import {
+	engineOf,
 	finishedNow,
 	readTranslation,
 	translateSegments,
+	translateSegmentsOffline,
 	useTranslationSettings,
 	writeTranslation,
 	type TranslateProgress,
@@ -72,9 +74,11 @@ export function useTranslations(queue: TranscribeQueue): Translations {
 			setPending((previous) => ({ ...previous, [job.id]: { done: 0, total: 1 } }))
 			try {
 				const connection = connectionRef.current
-				const translation = await translateSegments(createClient(connection), job.segments, target, connection.contextTokens, (progress) =>
-					setPending((previous) => ({ ...previous, [job.id]: progress })),
-				)
+				const onProgress = (progress: TranslateProgress) => setPending((previous) => ({ ...previous, [job.id]: progress }))
+				const translation =
+					engineOf(settings) === 'offline'
+						? await translateSegmentsOffline(job.segments, target, onProgress)
+						: await translateSegments(createClient(connection), job.segments, target, connection.contextTokens, onProgress)
 				setByJob((previous) => ({ ...previous, [job.id]: translation }))
 				await save(job.id, translation)
 				return true
@@ -88,7 +92,7 @@ export function useTranslations(queue: TranscribeQueue): Translations {
 				setPending((previous) => without(previous, job.id))
 			}
 		},
-		[settings.targetLanguage, save],
+		[settings, save],
 	)
 
 	// Stored translations come back with their projects; unsaved ones are written once saved.

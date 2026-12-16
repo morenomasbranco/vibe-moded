@@ -6,6 +6,7 @@ import { mediaMiscHandlers } from './handlers/media-misc'
 import { handoffHandlers } from './handlers/handoff'
 import { recorderHandlers } from './handlers/recorder'
 import { livePreviewHandlers } from './handlers/live-preview'
+import { offlineTranslationHandlers } from './handlers/offline-translation'
 
 // Commands with no dedicated handler group.
 const extraHandlers = {
@@ -23,6 +24,7 @@ export function installMockTauri() {
 		...mediaMiscHandlers,
 		...recorderHandlers,
 		...livePreviewHandlers,
+		...offlineTranslationHandlers,
 		...handoffHandlers,
 		...extraHandlers,
 	})

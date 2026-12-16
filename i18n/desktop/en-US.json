@@ -827,6 +827,14 @@
 	"translationOtherLanguagePlaceholder": "Language name, e.g. Esperanto",
 	"translationUsesAi": "Translation uses the AI connection in Settings → AI Assistant (Claude, OpenAI-compatible, or Ollama to stay fully offline).",
 	"translationOpenAi": "Open AI settings",
+	"liveTranslationFailedOffline": "Live translation failed. The free translation needs the language files, downloaded once with a connection.",
+	"translationDownloading": "Downloading the translation files for this language ({megabytes} MB, only the first time)… {percent}%",
+	"translationEngine": "Translate with",
+	"translationEngineOffline": "Free translation on this computer (Mozilla)",
+	"translationEngineAi": "AI Assistant",
+	"translationOfflineNote": "Free and private: Mozilla’s translation engine (the one in Firefox) runs on this computer, with no account or key. The first time a language is used, its files (about 40 MB) are downloaded; after that it works offline.",
+	"translationOfflineUnsupported": "The free translation does not cover {language} yet. Choose another language, or translate with the AI Assistant.",
+	"translationOfflineShort": "Free translation on this computer (Mozilla). Change it in Settings → Translation.",
 	"translationFailed": "Translation failed",
 	"translationEmpty": "No translation yet. Use Translate in the toolbar, or turn on automatic translation."
 }

@@ -7,7 +7,7 @@ import { Spinner } from '~/components/ui/spinner'
 import { Switch } from '~/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '~/components/ui/tooltip'
 import { cn } from '~/lib/style'
-import { languageLabel } from '~/lib/translation'
+import { engineOf, languageLabel } from '~/lib/translation'
 import { useSession } from '../session'
 import type { Job } from '../hooks/use-transcribe-queue'
 import type { TranscriptTab } from '../hooks/use-transcript-view'
@@ -98,7 +98,9 @@ export default function TranslationMenu({ job, tab, setTab }: { job: Job | null;
 						<span className="text-sm text-foreground">{m.translateAutomatically()}</span>
 						<Switch checked={settings.auto} onCheckedChange={(auto) => setSettings({ ...settings, auto })} />
 					</label>
-					<p className="text-[11px] text-muted-foreground">{m.translationUsesAi()}</p>
+					<p className="text-[11px] text-muted-foreground">
+						{engineOf(settings) === 'offline' ? m.translationOfflineShort() : m.translationUsesAi()}
+					</p>
 				</div>
 			</PopoverContent>
 		</Popover>

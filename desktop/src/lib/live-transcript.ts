@@ -10,7 +10,15 @@ import { runsOnCpuHere } from './gpu-memory'
 import { withoutUnsupportedOptions } from './model'
 import type { RecordingController } from './recording-controller'
 import type { Segment } from './transcript'
-import { translateText, useLiveTranscriptSettings, useTranslationSettings, type LiveTranscriptSettings, type TranslationSettings } from './translation'
+import { translateOffline } from './offline-translation'
+import {
+	engineOf,
+	translateText,
+	useLiveTranscriptSettings,
+	useTranslationSettings,
+	type LiveTranscriptSettings,
+	type TranslationSettings,
+} from './translation'
 
 /**
  * The transcript of a recording while it is being made.
@@ -103,6 +111,15 @@ interface Deps {
 	translation: () => TranslationSettings
 }
 
+/** The session's text so far, to recognise the language spoken from more than one short piece. */
+function heardSoFar(sessionId: string) {
+	if (snapshot.sessionId !== sessionId) return ''
+	return snapshot.pieces
+		.map((piece) => piece.text ?? '')
+		.join(' ')
+		.slice(-2_000)
+}
+
 /** Runs the pieces of the current session one at a time, then their translations one at a time. */
 function createRunner(deps: Deps) {
 	let queue: PiecePayload[] = []
@@ -144,15 +161,18 @@ function createRunner(deps: Deps) {
 		translations = translations.then(async () => {
 			if (snapshot.sessionId !== sessionId) return
 			try {
-				const connection = deps.preference().ai.connection
-				const translated = await translateText(createClient(connection), text, language)
+				const translated =
+					engineOf(settings) === 'offline'
+						? // The language is recognised from everything heard so far, not one short piece.
+							(await translateOffline([text], language, { sample: heardSoFar(sessionId) }))[0]
+						: await translateText(createClient(deps.preference().ai.connection), text, language)
 				updatePiece(sessionId, index, { translation: translated || text })
 			} catch (error) {
 				console.error('live translation failed:', error)
 				updatePiece(sessionId, index, { translation: undefined })
 				if (!translationErrorShown) {
 					translationErrorShown = true
-					toast.error(m.liveTranslationFailed(), {
+					toast.error(engineOf(settings) === 'offline' ? m.liveTranslationFailedOffline() : m.liveTranslationFailed(), {
 						position: 'bottom-center',
 						description: String(error instanceof Error ? error.message : error).slice(0, 200),
 					})
