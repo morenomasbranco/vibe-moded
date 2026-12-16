@@ -2,6 +2,8 @@ import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { toast } from 'sonner'
 import { isEuropeanPortuguese, toEuropeanPortuguese } from '~/lib/european-portuguese'
+import { fixPortuguesePhrases } from '~/lib/portuguese-phrases'
+import { asSentence } from '~/lib/sentence-form'
 import { m } from '~/paraglide/messages.js'
 
 /**
@@ -272,8 +274,17 @@ export async function translateOffline(texts: string[], target: string, options:
 		await engine.start(files.engine)
 		const keys: string[] = []
 		for (const model of files.models) keys.push(await engine.load(model))
-		const translated = await engine.translate(keys, texts)
+		const forms = texts.map((text) => asSentence(text, source))
+		const translated = await engine.translate(
+			keys,
+			forms.map((form) => form.sentence),
+		)
 		// Mozilla's one Portuguese model leans Brazilian; Portugal gets its own words and grammar.
-		return isEuropeanPortuguese(target) ? translated.map(toEuropeanPortuguese) : translated
+		const european = isEuropeanPortuguese(target)
+		const portuguese = (text: string) => {
+			const fixed = fixPortuguesePhrases(text, european)
+			return european ? toEuropeanPortuguese(fixed) : fixed
+		}
+		return translated.map((text, index) => forms[index].restore(targetCode === 'pt' ? portuguese(text) : text))
 	})
 }
