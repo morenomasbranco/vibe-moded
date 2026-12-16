@@ -16,6 +16,7 @@ import type { LinesMode } from '~/lib/transcript-grouping'
 import type { TranscriptTab, TranscriptTextSize, TranscriptViewOptions } from '../hooks/use-transcript-view'
 import { useTranscriptExport } from '../hooks/use-transcript-export'
 import TranscriptExportDialog from './transcript-export-dialog'
+import TranslationMenu from './translation-menu'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '~/components/ui/dropdown-menu'
 import { useSession } from '../session'
 
@@ -387,6 +388,8 @@ export default function TranscriptToolbar({
 							</Button>
 
 							<SummaryMenu job={job} tab={tab} setTab={setTab} />
+
+							<TranslationMenu job={job} tab={tab} setTab={setTab} />
 
 							<ViewOptions options={options} />
 

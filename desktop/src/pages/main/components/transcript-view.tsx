@@ -18,6 +18,7 @@ import QuietRow from './quiet-row'
 import RecoveredRecordingCard from './recovered-recording'
 import type { CaretIntent } from './segment-editor'
 import SummaryView from './summary-view'
+import TranslationView from './translation-view'
 import TranscriptRow, { CENTISECONDS_PER_SECOND, type EditTarget } from './transcript-row'
 
 /** Keys that scroll the transcript, so pressing one means the reader is steering. */
@@ -295,6 +296,7 @@ export default function TranscriptView({
 		job.hydrated === true && ['done', 'error', 'cancelled'].includes(job.status) && job.segments.length === 0 && Boolean(job.savedPath && job.path)
 
 	if (tab === 'summary') return <SummaryView job={job} options={options} />
+	if (tab === 'translation') return <TranslationView job={job} options={options} />
 
 	return (
 		<div className="relative h-full min-h-0">

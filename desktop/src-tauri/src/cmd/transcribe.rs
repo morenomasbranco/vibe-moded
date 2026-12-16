@@ -233,6 +233,9 @@ pub async fn transcribe(
         });
     }
 
+    // Added: the live preview of a recording gives the engine back before this starts.
+    let _live_preview = super::live_transcribe::regular_transcription().await;
+
     let abort = Arc::new(AtomicBool::new(false));
     let _abort_listener = AbortListener::register(&app_handle, transcription_id.clone(), abort.clone());
 

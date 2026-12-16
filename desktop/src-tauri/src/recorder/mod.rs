@@ -16,6 +16,8 @@ pub mod io;
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub mod linux;
 pub mod live;
+// Added: a transcribable copy of the recording while it runs.
+pub mod live_preview;
 pub mod manifest;
 pub mod session;
 pub mod status;
@@ -261,10 +263,12 @@ pub fn start(
         wake: tx,
         done: done_rx,
     });
+    let formats: Vec<wav::WavFormat> = specs.iter().map(|spec| spec.format).collect();
     let session = Session {
         app: app.clone(),
         recorder: recorder.clone(),
         info: info.clone(),
+        preview: live_preview::LivePreview::for_session(app, &info.id, ephemeral, &formats),
     };
     // Before the writer thread exists: it is the one that says "stopped" and hides the indicator
     // again, and a Stop may already be waiting for it (one that arrived while the devices opened).
@@ -342,6 +346,8 @@ struct Session {
     app: AppHandle,
     recorder: Arc<Recorder>,
     info: LiveInfo,
+    /// The live preview, for recordings (never dictation).
+    preview: Option<std::cell::RefCell<live_preview::LivePreview>>,
 }
 
 /// Leaves the recorder idle if the writer thread dies, so one bug cannot block every later start.
@@ -376,6 +382,9 @@ impl Session {
     /// Hand one message to the writer. `stop_ns` is set once Stop was pressed: buffers that
     /// arrive after it are the recording's tail.
     fn absorb(&self, writer: &mut SessionWriter, stop_ns: Option<u64>, message: Msg) {
+        if stop_ns.is_none() {
+            self.preview_chunk(&message);
+        }
         let warnings = match message {
             Msg::Chunk {
                 source,
@@ -418,6 +427,7 @@ impl Session {
                 last_tick_ns = now_ns;
                 let warnings = writer.tick(now_ns);
                 self.emit_warnings(warnings);
+                self.preview_poll();
             }
             if now_ns.saturating_sub(last_status_ns) >= STATUS_INTERVAL_NS {
                 last_status_ns = now_ns;

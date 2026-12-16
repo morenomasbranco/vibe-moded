@@ -8,6 +8,7 @@ mod download_transfer;
 pub mod files;
 pub mod handoff_cmd;
 pub mod keepawake_cmd;
+pub mod live_transcribe;
 pub mod model_paths;
 pub mod permissions;
 pub mod server_cmd;

@@ -8,6 +8,7 @@ import {
 	Cpu,
 	Globe,
 	Keyboard,
+	Languages,
 	Mic,
 	ShieldCheck,
 	SlidersHorizontal,
@@ -36,6 +37,7 @@ import { RecordingSection } from './sections/recording'
 import { AiSection, type AiTaskId } from './sections/ai'
 import { AiPromptSection } from './sections/ai-prompt'
 import { TranscriptionSection } from './sections/transcription'
+import { TranslationSection } from './sections/translation'
 import { TuningSection } from './sections/tuning'
 import { WhisperOptionsSection } from './sections/whisper-options'
 import { AudioProcessingSection } from './sections/audio-processing'
@@ -45,7 +47,7 @@ interface SettingsPageProps {
 	scrollTo?: string
 }
 
-type SectionId = 'general' | 'transcription' | 'models' | 'ai' | 'tuning' | 'recording' | 'dictation' | 'phone' | 'api' | 'privacy' | 'advanced'
+type SectionId = 'general' | 'transcription' | 'models' | 'ai' | 'translation' | 'tuning' | 'recording' | 'dictation' | 'phone' | 'api' | 'privacy' | 'advanced'
 
 type Subpage = 'model-catalog' | 'auto-export' | 'ai-summary' | 'ai-dictation' | 'whisper-options' | 'audio-processing' | 'phone-pairing'
 
@@ -75,6 +77,7 @@ export default function SettingsPage({ setVisible, scrollTo }: SettingsPageProps
 			{ id: 'recording', label: m.recordingSettings(), icon: <Mic className="h-4 w-4" /> },
 			{ id: 'dictation', label: m.navDictation(), icon: <Keyboard className="h-4 w-4" /> },
 			{ id: 'ai', label: m.aiSection(), icon: <Sparkles className="h-4 w-4" /> },
+			{ id: 'translation', label: m.translationSection(), icon: <Languages className="h-4 w-4" /> },
 			{ id: 'phone', label: m.phone(), icon: <Smartphone className="h-4 w-4" /> },
 		],
 		[
@@ -252,6 +255,8 @@ export default function SettingsPage({ setVisible, scrollTo }: SettingsPageProps
 							)}
 
 							{!subpage && activeSection === 'ai' && <AiSection vm={vm} onOpenPrompt={openPrompt} />}
+
+							{!subpage && activeSection === 'translation' && <TranslationSection onOpenAi={() => goTo('ai')} />}
 
 							{!subpage && activeSection === 'tuning' && (
 								<TuningSection

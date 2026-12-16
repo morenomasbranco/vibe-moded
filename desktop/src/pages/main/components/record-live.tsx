@@ -1,6 +1,7 @@
 import { Square } from 'lucide-react'
 import { m } from '~/paraglide/messages.js'
 import { LevelBar, SourceIcon, isWarning, sourceNote, sourceNoteLabel } from '~/components/recording-meter'
+import LiveTranscriptPanel from '~/components/live-transcript-panel'
 import { Button } from '~/components/ui/button'
 import { Spinner } from '~/components/ui/spinner'
 import { formatElapsed, sourceLabel } from '~/lib/recording-messages'
@@ -49,6 +50,8 @@ export default function RecordLive() {
 				{saving ? <Spinner className="h-3.5 w-3.5" /> : <Square className="h-3.5 w-3.5 fill-current" />}
 				{saving ? m.recordingSaving() : m.stopRecording()}
 			</Button>
+			{/* Added: the transcript (and its translation) while recording. */}
+			<LiveTranscriptPanel />
 		</div>
 	)
 }

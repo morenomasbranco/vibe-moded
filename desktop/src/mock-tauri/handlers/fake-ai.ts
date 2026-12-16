@@ -1,6 +1,7 @@
 // A stand-in model for mock mode: answers the AI endpoints Vibe talks to with a canned,
 // streamed reply so the Summary tab, the question thread and the settings Test button can be
 // tried in a browser with no key and no server.
+import { mockTranslate } from './live-preview'
 
 const ANSWER = `## Overview
 
@@ -34,13 +35,27 @@ export function fakeAiChunks(url: string, request: string | null): Uint8Array[] 
 	} catch {
 		// no body
 	}
-	const text = /Reply with the single word OK/.test(prompt)
-		? 'OK'
-		: /dictated speech/i.test(prompt)
-			? 'So, I think we should move the meeting to Thursday. Does that work for everyone?'
-			: /Question:/.test(prompt)
-				? `**Thursday.** The transcript says: "move the meeting to Thursday, does that work for everyone".`
-				: ANSWER
+	// Added: translation prompts are answered line for line, as a real model would.
+	const translation = /Translate each numbered line/.test(prompt)
+		? prompt
+				.split('\n')
+				.map((line) => /^\[(\d+)\] (.*)$/.exec(line))
+				.filter((match): match is RegExpExecArray => Boolean(match))
+				.map((match) => `[${match[1]}] ${mockTranslate(match[2])}`)
+				.join('\n')
+		: /Translate this part of a live transcript/.test(prompt)
+			? mockTranslate(/"""\n([\s\S]*)\n"""/.exec(prompt)?.[1] ?? '')
+			: null
+	const text =
+		translation !== null
+			? translation
+			: /Reply with the single word OK/.test(prompt)
+				? 'OK'
+				: /dictated speech/i.test(prompt)
+					? 'So, I think we should move the meeting to Thursday. Does that work for everyone?'
+					: /Question:/.test(prompt)
+						? `**Thursday.** The transcript says: "move the meeting to Thursday, does that work for everyone".`
+						: ANSWER
 	const words = text.split(/(?<=\s)/)
 
 	if (url.endsWith('/api/generate')) {

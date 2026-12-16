@@ -18,6 +18,7 @@ import { useRecording } from '~/pages/home/hooks/use-recording'
 import { useDropTarget } from './hooks/use-drop-target'
 import { useSummaries, type Summaries } from './hooks/use-summaries'
 import { useTranscribeQueue, type TranscribeQueue } from './hooks/use-transcribe-queue'
+import { useTranslations, type Translations } from './hooks/use-translations'
 
 export type SessionMode = 'idle' | 'working' | 'done'
 export type IdlePanel = 'none' | 'record' | 'link'
@@ -35,6 +36,8 @@ export interface Session {
 	queue: TranscribeQueue
 	/** AI summaries of finished transcripts (settings → Summarize). */
 	summaries: Summaries
+	/** Added: automatic translation of finished transcripts (settings → Translation). */
+	translations: Translations
 	preference: Preference
 	dragging: boolean
 	panel: IdlePanel
@@ -65,6 +68,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 	const recordingController = useRecordingController()
 	const queue = useTranscribeQueue()
 	const summaries = useSummaries(queue)
+	const translations = useTranslations(queue)
 	const [panel, setPanel] = useState<IdlePanel>('none')
 	const [collectingFolder, setCollectingFolder] = useState(false)
 	const recoveryRef = useRef<Promise<number>>(Promise.resolve(0))
@@ -267,6 +271,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 			mode,
 			queue,
 			summaries,
+			translations,
 			preference,
 			dragging,
 			panel,
@@ -283,6 +288,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 			mode,
 			queue,
 			summaries,
+			translations,
 			preference,
 			dragging,
 			panel,

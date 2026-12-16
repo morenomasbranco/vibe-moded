@@ -5,7 +5,7 @@ import type { LinesMode } from '~/lib/transcript-grouping'
 export type TranscriptTextSize = 'sm' | 'md' | 'lg'
 
 /** Which of the two readings of a job is on screen. */
-export type TranscriptTab = 'transcript' | 'summary'
+export type TranscriptTab = 'transcript' | 'summary' | 'translation'
 
 export interface TranscriptViewOptions {
 	textSize: TranscriptTextSize

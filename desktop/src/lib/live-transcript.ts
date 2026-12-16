@@ -1,0 +1,277 @@
+import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { toast } from 'sonner'
+import { m } from '~/paraglide/messages.js'
+import type { Preference } from '~/providers/preference'
+import { createClient } from './ai'
+import * as config from './config'
+import { runsOnCpuHere } from './gpu-memory'
+import { withoutUnsupportedOptions } from './model'
+import type { RecordingController } from './recording-controller'
+import type { Segment } from './transcript'
+import { translateText, useLiveTranscriptSettings, useTranslationSettings, type LiveTranscriptSettings, type TranslationSettings } from './translation'
+
+/**
+ * The transcript of a recording while it is being made.
+ *
+ * The recorder cuts the audio into short pieces at quiet moments (`record_live_preview`); each is
+ * transcribed in turn with the loaded model and, when the user asked for it, translated with the
+ * AI connection. The final transcript is still made from the whole recording once it stops; this
+ * one is only for reading along. State lives outside React so it survives page changes.
+ */
+
+export interface LivePiece {
+	index: number
+	offsetMs: number
+	/** null while the piece waits for the engine. */
+	text: string | null
+	/** undefined: not asked for; null: on its way. */
+	translation?: string | null
+	translationLanguage?: string
+}
+
+export interface LiveTranscriptSnapshot {
+	sessionId: string | null
+	pieces: LivePiece[]
+	/** A piece is with the engine right now. */
+	transcribing: boolean
+	/** Why the preview cannot work (no model, engine failure), shown once in the panel. */
+	error: string | null
+}
+
+interface PiecePayload {
+	sessionId: string
+	index: number
+	path: string
+	offsetMs: number
+	durationMs: number
+}
+
+const EMPTY: LiveTranscriptSnapshot = { sessionId: null, pieces: [], transcribing: false, error: null }
+
+let snapshot: LiveTranscriptSnapshot = EMPTY
+const listeners = new Set<() => void>()
+
+function update(patch: Partial<LiveTranscriptSnapshot>) {
+	snapshot = { ...snapshot, ...patch }
+	listeners.forEach((listener) => listener())
+}
+
+function updatePiece(sessionId: string, index: number, patch: Partial<LivePiece>) {
+	if (snapshot.sessionId !== sessionId) return
+	update({ pieces: snapshot.pieces.map((piece) => (piece.index === index ? { ...piece, ...patch } : piece)) })
+}
+
+function removePiece(sessionId: string, index: number) {
+	if (snapshot.sessionId !== sessionId) return
+	update({ pieces: snapshot.pieces.filter((piece) => piece.index !== index) })
+}
+
+function subscribe(listener: () => void) {
+	listeners.add(listener)
+	return () => listeners.delete(listener)
+}
+
+export function useLiveTranscript() {
+	return useSyncExternalStore(subscribe, () => snapshot)
+}
+
+/** Whole live transcript as plain text, for copying. */
+export function liveTranscriptText(pieces: LivePiece[], translated: boolean) {
+	return pieces
+		.map((piece) => (translated ? piece.translation : piece.text))
+		.filter((text): text is string => Boolean(text?.trim()))
+		.join(' ')
+}
+
+function piecesText(segments: Segment[]) {
+	return segments
+		.map((segment) => segment.text.trim())
+		.filter(Boolean)
+		.join(' ')
+		.replace(/\s+/g, ' ')
+		.trim()
+}
+
+/** Whisper's usual inventions for silence or noise, never worth showing on their own. */
+const HALLUCINATIONS = /^(\[.*\]|\(.*\)|thank you\.?|thanks for watching!?|obrigad[oa]\.?|you|\.+|…)$/i
+
+interface Deps {
+	preference: () => Preference
+	settings: () => LiveTranscriptSettings
+	translation: () => TranslationSettings
+}
+
+/** Runs the pieces of the current session one at a time, then their translations one at a time. */
+function createRunner(deps: Deps) {
+	let queue: PiecePayload[] = []
+	let running = false
+	let loadedFor: string | null = null
+	let translations: Promise<void> = Promise.resolve()
+	let translationErrorShown = false
+
+	async function ensureModel(sessionId: string) {
+		if (loadedFor === sessionId) return
+		const preference = deps.preference()
+		if (!preference.modelPath) throw new Error(m.noModelSelected())
+		await invoke('load_model', {
+			modelPath: preference.modelPath,
+			gpuDevice: preference.gpuDevice,
+			noGpu: preference.noGpu || runsOnCpuHere(preference.modelPath),
+			unloadTimeoutMinutes: preference.unloadTimeoutMinutes,
+		})
+		loadedFor = sessionId
+	}
+
+	async function options(path: string) {
+		const preference = deps.preference()
+		const requiresVad = preference.modelMetadata?.capabilities.requires_vad ?? false
+		const modelsFolder = requiresVad ? await invoke<string>('get_models_folder') : null
+		return {
+			path,
+			...withoutUnsupportedOptions(preference.modelOptions, preference.modelMetadata?.capabilities),
+			...(requiresVad ? { vad_model: `${modelsFolder}/${config.vadModelFilename}` } : {}),
+		}
+	}
+
+	function translate(sessionId: string, index: number, text: string) {
+		const settings = deps.translation()
+		if (!settings.live || !settings.targetLanguage.trim()) return
+		const language = settings.targetLanguage
+		updatePiece(sessionId, index, { translation: null, translationLanguage: language })
+		translations = translations.then(async () => {
+			if (snapshot.sessionId !== sessionId) return
+			try {
+				const connection = deps.preference().ai.connection
+				const translated = await translateText(createClient(connection), text, language)
+				updatePiece(sessionId, index, { translation: translated || text })
+			} catch (error) {
+				console.error('live translation failed:', error)
+				updatePiece(sessionId, index, { translation: undefined })
+				if (!translationErrorShown) {
+					translationErrorShown = true
+					toast.error(m.liveTranslationFailed(), {
+						position: 'bottom-center',
+						description: String(error instanceof Error ? error.message : error).slice(0, 200),
+					})
+				}
+			}
+		})
+	}
+
+	async function run() {
+		if (running) return
+		running = true
+		try {
+			while (queue.length > 0) {
+				const piece = queue.shift()!
+				if (snapshot.sessionId !== piece.sessionId) {
+					continue
+				}
+				update({ transcribing: true })
+				try {
+					await ensureModel(piece.sessionId)
+					const segments = await invoke<Segment[]>('transcribe_live_preview', { options: await options(piece.path) })
+					const text = piecesText(segments)
+					if (!text || HALLUCINATIONS.test(text)) {
+						removePiece(piece.sessionId, piece.index)
+					} else {
+						updatePiece(piece.sessionId, piece.index, { text })
+						translate(piece.sessionId, piece.index, text)
+					}
+				} catch (error) {
+					const code = typeof error === 'object' && error !== null && 'code' in error ? String((error as { code: unknown }).code) : ''
+					removePiece(piece.sessionId, piece.index)
+					// Busy: a file is being transcribed; the piece is skipped, nothing is wrong.
+					if (code !== 'busy') {
+						console.error('live transcription failed:', error)
+						const message =
+							typeof error === 'object' && error !== null && 'message' in error ? String((error as { message: unknown }).message) : String(error)
+						if (snapshot.sessionId === piece.sessionId) update({ error: message })
+					}
+				}
+			}
+		} finally {
+			running = false
+			update({ transcribing: false })
+		}
+	}
+
+	return {
+		/** A new recording: start over. */
+		begin(sessionId: string) {
+			if (snapshot.sessionId === sessionId) return
+			queue = []
+			translationErrorShown = false
+			update({ ...EMPTY, sessionId })
+		},
+		/** The recording stopped: what was not transcribed yet is dropped, the text stays on screen. */
+		end(sessionId: string) {
+			const dropped = queue.filter((piece) => piece.sessionId === sessionId)
+			queue = queue.filter((piece) => piece.sessionId !== sessionId)
+			if (dropped.length > 0 && snapshot.sessionId === sessionId) {
+				const indexes = new Set(dropped.map((piece) => piece.index))
+				update({ pieces: snapshot.pieces.filter((piece) => !indexes.has(piece.index)) })
+			}
+			void invoke('discard_live_preview', { sessionId }).catch(() => {})
+		},
+		add(piece: PiecePayload) {
+			if (!deps.settings().enabled || snapshot.sessionId !== piece.sessionId) {
+				void invoke('discard_live_preview', { sessionId: piece.sessionId }).catch(() => {})
+				return
+			}
+			update({ pieces: [...snapshot.pieces, { index: piece.index, offsetMs: piece.offsetMs, text: null }].sort((a, b) => a.index - b.index) })
+			queue.push(piece)
+			void run()
+		},
+	}
+}
+
+/**
+ * Mounted once, beside the recording controller: tells the recorder whether to cut pieces, and
+ * turns the pieces of the running recording into text.
+ */
+export function useLiveTranscriptService(controller: RecordingController, preference: Preference) {
+	const [settings] = useLiveTranscriptSettings()
+	const [translation] = useTranslationSettings()
+	const refs = useRef({ preference, settings, translation })
+	refs.current = { preference, settings, translation }
+	const runnerRef = useRef<ReturnType<typeof createRunner> | null>(null)
+	if (!runnerRef.current) {
+		runnerRef.current = createRunner({
+			preference: () => refs.current.preference,
+			settings: () => refs.current.settings,
+			translation: () => refs.current.translation,
+		})
+	}
+
+	useEffect(() => {
+		void invoke('set_live_preview', { enabled: settings.enabled }).catch((error) => console.error('set_live_preview failed:', error))
+	}, [settings.enabled])
+
+	useEffect(() => {
+		const runner = runnerRef.current!
+		let current: string | null = null
+		const follow = () => {
+			const { phase, sessionId } = controller.getSnapshot()
+			if (phase === 'recording' && sessionId && sessionId !== current) {
+				current = sessionId
+				runner.begin(sessionId)
+			} else if (phase !== 'recording' && current) {
+				runner.end(current)
+				current = null
+			}
+		}
+		follow()
+		const unsubscribe = controller.subscribe(follow)
+		const unlisten = listen<PiecePayload>('record_live_preview', (event) => {
+			if (event.payload.sessionId === current) runner.add(event.payload)
+			else void invoke('discard_live_preview', { sessionId: event.payload.sessionId }).catch(() => {})
+		})
+		return () => {
+			unsubscribe()
+			void unlisten.then((stop) => stop())
+		}
+	}, [controller])
+}

@@ -9,6 +9,7 @@ import { CONFIG_KEYS } from '~/lib/config-keys'
 import { readConfig, writeConfigNow } from '~/lib/config-store'
 import { dictationSession } from '~/lib/dictation-session'
 import { KEEP_AWAKE, startKeepAwake, stopKeepAwake } from '~/lib/keep-awake'
+import { useLiveTranscriptService } from '~/lib/live-transcript'
 import { notify } from '~/lib/notify'
 import { ensureSystemAudioPermission } from '~/lib/permissions'
 import * as recorder from '~/lib/recorder'
@@ -95,6 +96,9 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
 		controller.init()
 		return () => controller.dispose()
 	}, [controller])
+
+	// Added: transcribe (and translate) while recording.
+	useLiveTranscriptService(controller, preference)
 
 	return <RecordingContext.Provider value={controller}>{children}</RecordingContext.Provider>
 }

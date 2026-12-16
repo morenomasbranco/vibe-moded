@@ -2,6 +2,7 @@ import { Square } from 'lucide-react'
 import { m } from '~/paraglide/messages.js'
 import { SegmentMeter, SourceIcon, isWarning, sourceNote, sourceNoteLabel } from '~/components/recording-meter'
 import { Spinner } from '~/components/ui/spinner'
+import { LiveTranscriptButton } from '~/components/live-transcript-panel'
 import { formatElapsed, sourceLabel } from '~/lib/recording-messages'
 import { useRecordingController, useRecordingElapsed, useRecordingLevels, useRecordingState } from '~/providers/recording'
 
@@ -53,6 +54,8 @@ export default function RecordingBar() {
 					{formatElapsed(seconds)}
 				</span>
 				<Meters />
+				{/* Added: the live transcript, one click away. */}
+				<LiveTranscriptButton />
 				<button
 					type="button"
 					onClick={() => void controller.stop()}
