@@ -136,6 +136,15 @@ function createRunner(deps: Deps) {
 	let loadedFor: string | null = null
 	let translations: Promise<void> = Promise.resolve()
 	let translationErrorShown = false
+	let fallingBehind = false
+
+	/** Added: pieces are short so the text follows the speaker; while two or more wait for the
+	 * engine they get longer, until it catches up. */
+	function setFallingBehind(behind: boolean) {
+		if (fallingBehind === behind) return
+		fallingBehind = behind
+		void invoke('set_live_preview_falling_behind', { behind }).catch((error) => console.error('set_live_preview_falling_behind failed:', error))
+	}
 
 	async function ensureModel(sessionId: string) {
 		if (loadedFor === sessionId) return
@@ -227,6 +236,7 @@ function createRunner(deps: Deps) {
 			}
 		} finally {
 			running = false
+			setFallingBehind(false)
 			update({ transcribing: false })
 		}
 	}
@@ -237,6 +247,7 @@ function createRunner(deps: Deps) {
 			if (snapshot.sessionId === sessionId) return
 			queue = []
 			translationErrorShown = false
+			setFallingBehind(false)
 			update({ ...EMPTY, sessionId })
 		},
 		/** The recording stopped: what was not transcribed yet is dropped, the text stays on screen. */
@@ -256,6 +267,7 @@ function createRunner(deps: Deps) {
 			}
 			update({ pieces: [...snapshot.pieces, { index: piece.index, offsetMs: piece.offsetMs, text: null }].sort((a, b) => a.index - b.index) })
 			queue.push(piece)
+			if (queue.length >= 2) setFallingBehind(true)
 			void run()
 		},
 	}

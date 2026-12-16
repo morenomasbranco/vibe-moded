@@ -47,6 +47,7 @@ export const livePreviewHandlers: CommandHandlerMap = {
 		enabled = Boolean(args?.enabled)
 		if (timer === null) timer = window.setInterval(tick, PIECE_MS)
 	},
+	set_live_preview_falling_behind: () => {},
 	transcribe_live_preview: async (args) => {
 		const path = String((args?.options as { path?: string })?.path ?? '')
 		const piece = Number(/(\d+)\.wav$/.exec(path)?.[1] ?? 0)

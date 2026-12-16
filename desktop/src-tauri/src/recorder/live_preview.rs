@@ -13,13 +13,30 @@ use tauri::{AppHandle, Emitter};
 
 /// What the transcription engine wants: 16 kHz mono.
 pub const PREVIEW_RATE: u32 = 16_000;
-/// A piece is cut once at least this much audio is waiting...
-const MIN_PIECE_SECONDS: f32 = 4.0;
-/// ...at the quietest moment after `SEARCH_FROM_SECONDS`, if that moment is quiet enough...
-const SEARCH_FROM_SECONDS: f32 = 2.5;
+/// When to cut a piece. Short pieces show text sooner; long ones cost the engine fewer requests.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Pace {
+    /// A piece is cut once at least this much audio is waiting...
+    min_seconds: f32,
+    /// ...at the quietest moment after `search_from_seconds`, if that moment is quiet enough...
+    search_from_seconds: f32,
+    /// ...and at the quietest moment found, quiet or not, once this much is waiting.
+    max_seconds: f32,
+}
+
+/// Added: the usual pace, so the text follows the speaker closely.
+const QUICK: Pace = Pace {
+    min_seconds: 2.0,
+    search_from_seconds: 1.2,
+    max_seconds: 5.0,
+};
+/// The original pace, for when the engine cannot keep up with short pieces.
+const RELAXED: Pace = Pace {
+    min_seconds: 4.0,
+    search_from_seconds: 2.5,
+    max_seconds: 10.0,
+};
 const QUIET_RMS: f32 = 0.012;
-/// ...and at the quietest moment found, quiet or not, once this much is waiting.
-const MAX_PIECE_SECONDS: f32 = 10.0;
 /// The window the quiet search measures, in seconds (20 ms).
 const FRAME_SECONDS: f32 = 0.02;
 /// The newest audio is not searched: a source that delivers in blocks may still add to it.
@@ -30,6 +47,7 @@ const SILENT_PEAK: f32 = 0.03;
 const LIVE_PREVIEW_FOLDER: &str = "live-preview";
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
+static FALLING_BEHIND: AtomicBool = AtomicBool::new(false);
 
 /// The app's switch for the live preview. Read on every chunk, so it applies mid-recording too.
 #[tauri::command]
@@ -39,6 +57,21 @@ pub fn set_live_preview(enabled: bool) {
 
 pub fn enabled() -> bool {
     ENABLED.load(Ordering::SeqCst)
+}
+
+/// Added: the app says when the engine falls behind the pieces, and pieces get longer until it
+/// catches up. Read on every cut, so it applies mid-recording.
+#[tauri::command]
+pub fn set_live_preview_falling_behind(behind: bool) {
+    FALLING_BEHIND.store(behind, Ordering::SeqCst);
+}
+
+fn pace() -> Pace {
+    if FALLING_BEHIND.load(Ordering::SeqCst) {
+        RELAXED
+    } else {
+        QUICK
+    }
 }
 
 /// One piece of the preview: mono samples at `PREVIEW_RATE`, starting `offset_frames` into it.
@@ -136,15 +169,15 @@ pub fn has_signal(samples: &[f32]) -> bool {
 }
 
 /// Where to cut `mixed`, if anywhere yet: the centre of its quietest frame after
-/// `SEARCH_FROM_SECONDS`, once that frame is quiet or the piece has grown to its maximum.
-pub fn cut_point(mixed: &[f32]) -> Option<usize> {
-    if mixed.len() < seconds(MIN_PIECE_SECONDS) {
+/// `search_from_seconds`, once that frame is quiet or the piece has grown to its maximum.
+pub fn cut_point(mixed: &[f32], pace: Pace) -> Option<usize> {
+    if mixed.len() < seconds(pace.min_seconds) {
         return None;
     }
     let frame = seconds(FRAME_SECONDS).max(1);
     let end = mixed.len().saturating_sub(seconds(SETTLE_SECONDS));
     let mut best: Option<(usize, f32)> = None;
-    let mut start = seconds(SEARCH_FROM_SECONDS);
+    let mut start = seconds(pace.search_from_seconds);
     while start + frame <= end {
         let level = rms(&mixed[start..start + frame]);
         if best.is_none_or(|(_, quietest)| level < quietest) {
@@ -153,7 +186,7 @@ pub fn cut_point(mixed: &[f32]) -> Option<usize> {
         start += frame;
     }
     let (at, level) = best?;
-    (level < QUIET_RMS || mixed.len() >= seconds(MAX_PIECE_SECONDS)).then_some(at)
+    (level < QUIET_RMS || mixed.len() >= seconds(pace.max_seconds)).then_some(at)
 }
 
 impl Tap {
@@ -227,7 +260,7 @@ impl Tap {
 
     /// A piece, if one is ready to be cut.
     pub fn poll(&mut self) -> Option<Piece> {
-        let at = cut_point(&self.mixed)?;
+        let at = cut_point(&self.mixed, pace())?;
         let rest = self.mixed.split_off(at);
         let samples = std::mem::replace(&mut self.mixed, rest);
         let piece = Piece {
@@ -414,8 +447,8 @@ mod tests {
     #[test]
     fn nothing_is_cut_before_the_minimum() {
         let mut tap = Tap::new(&[format(16_000, 1)]);
-        let mut audio = tone(16_000, 1, 2.0, 0.3);
-        audio.extend(vec![0.0; 16_000]);
+        let mut audio = tone(16_000, 1, 1.0, 0.3);
+        audio.extend(vec![0.0; 14_000]);
         tap.push(0, 0, &bytes(&audio), true);
         assert_eq!(tap.poll(), None);
     }
@@ -439,11 +472,23 @@ mod tests {
     #[test]
     fn continuous_speech_is_cut_at_the_maximum() {
         let mut tap = Tap::new(&[format(16_000, 1)]);
-        tap.push(0, 0, &bytes(&tone(16_000, 1, 9.0, 0.3)), true);
+        tap.push(0, 0, &bytes(&tone(16_000, 1, 4.0, 0.3)), true);
         assert_eq!(tap.poll(), None);
-        tap.push(0, 9_000_000_000, &bytes(&tone(16_000, 1, 1.5, 0.3)), true);
+        tap.push(0, 4_000_000_000, &bytes(&tone(16_000, 1, 1.5, 0.3)), true);
         let piece = tap.poll().expect("cut at the maximum");
-        assert!(piece.samples.len() >= seconds(SEARCH_FROM_SECONDS));
+        assert!(piece.samples.len() >= seconds(QUICK.search_from_seconds));
+    }
+
+    #[test]
+    fn pieces_get_longer_while_the_engine_falls_behind() {
+        let mut audio = tone(16_000, 1, 2.5, 0.3);
+        audio.extend(vec![0.0; 8_000]);
+        audio.extend(tone(16_000, 1, 0.8, 0.3));
+        assert!(cut_point(&audio, QUICK).is_some());
+        assert_eq!(cut_point(&audio, RELAXED), None, "too short for the relaxed pace");
+        let speech = tone(16_000, 1, 7.0, 0.3);
+        assert!(cut_point(&speech, QUICK).is_some());
+        assert_eq!(cut_point(&speech, RELAXED), None, "continuous speech waits for the relaxed maximum");
     }
 
     #[test]
