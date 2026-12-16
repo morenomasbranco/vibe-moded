@@ -10,7 +10,7 @@ import { runsOnCpuHere } from './gpu-memory'
 import { withoutUnsupportedOptions } from './model'
 import type { RecordingController } from './recording-controller'
 import type { Segment } from './transcript'
-import { translateOffline } from './offline-translation'
+import { detectSentenceLanguage, translateOffline } from './offline-translation'
 import {
 	engineOf,
 	translateText,
@@ -85,12 +85,12 @@ export function useLiveTranscript() {
 	return useSyncExternalStore(subscribe, () => snapshot)
 }
 
-/** Whole live transcript as plain text, for copying. */
-export function liveTranscriptText(pieces: LivePiece[], translated: boolean) {
+/** Whole live transcript as plain text, for copying: each piece as heard, its translation under it. */
+export function liveTranscriptText(pieces: LivePiece[]) {
 	return pieces
-		.map((piece) => (translated ? piece.translation : piece.text))
-		.filter((text): text is string => Boolean(text?.trim()))
-		.join(' ')
+		.map((piece) => [piece.text, piece.translation].filter((text): text is string => Boolean(text?.trim())).join('\n'))
+		.filter(Boolean)
+		.join('\n\n')
 }
 
 function piecesText(segments: Segment[]) {
@@ -120,6 +120,15 @@ function heardSoFar(sessionId: string) {
 		.slice(-2_000)
 }
 
+/**
+ * Each piece is translated from the language it was said in, as people switch languages; a piece
+ * too short to tell goes by everything heard so far.
+ */
+async function translateLivePiece(text: string, language: string, sessionId: string) {
+	const source = await detectSentenceLanguage(text)
+	return (await translateOffline([text], language, source ? { source } : { sample: heardSoFar(sessionId) }))[0]
+}
+
 /** Runs the pieces of the current session one at a time, then their translations one at a time. */
 function createRunner(deps: Deps) {
 	let queue: PiecePayload[] = []
@@ -145,9 +154,13 @@ function createRunner(deps: Deps) {
 		const preference = deps.preference()
 		const requiresVad = preference.modelMetadata?.capabilities.requires_vad ?? false
 		const modelsFolder = requiresVad ? await invoke<string>('get_models_folder') : null
+		const options = withoutUnsupportedOptions(preference.modelOptions, preference.modelMetadata?.capabilities)
 		return {
 			path,
-			...withoutUnsupportedOptions(preference.modelOptions, preference.modelMetadata?.capabilities),
+			...options,
+			// Live, each piece is written in the language it was spoken in, whatever language the full
+			// transcription is set to: a fixed language makes the engine translate it, badly.
+			...(preference.modelMetadata?.capabilities.language_detection ? { lang: 'auto' } : {}),
 			...(requiresVad ? { vad_model: `${modelsFolder}/${config.vadModelFilename}` } : {}),
 		}
 	}
@@ -163,8 +176,7 @@ function createRunner(deps: Deps) {
 			try {
 				const translated =
 					engineOf(settings) === 'offline'
-						? // The language is recognised from everything heard so far, not one short piece.
-							(await translateOffline([text], language, { sample: heardSoFar(sessionId) }))[0]
+						? await translateLivePiece(text, language, sessionId)
 						: await translateText(createClient(deps.preference().ai.connection), text, language)
 				updatePiece(sessionId, index, { translation: translated || text })
 			} catch (error) {

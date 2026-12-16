@@ -4,7 +4,7 @@ const invoke = vi.fn()
 vi.mock('@tauri-apps/api/core', () => ({ invoke: (...args: unknown[]) => invoke(...args), convertFileSrc: (path: string) => path }))
 vi.mock('@tauri-apps/api/event', () => ({ listen: async () => () => undefined }))
 
-import { detectLanguage, mozillaCode, offlineSupportsTarget, translateOffline } from './offline-translation'
+import { detectLanguage, detectSentenceLanguage, mozillaCode, offlineSupportsTarget, translateOffline } from './offline-translation'
 import { translateSegmentsOffline } from './translation'
 
 describe('offline translation', () => {
@@ -51,6 +51,29 @@ describe('offline translation', () => {
 
 	it('reports a target it cannot translate into', async () => {
 		await expect(translateOffline(['Hello there, how are you today?'], 'Klingon')).rejects.toMatchObject({ code: 'unsupported_language' })
+	})
+
+	it('tells the language of a sentence only when it is long enough', async () => {
+		expect(await detectSentenceLanguage('Acho que jogámos bem hoje.')).toBe('pt')
+		expect(await detectSentenceLanguage('for wingers and our three strikers, all of them ready to play.')).toBe('en')
+		expect(await detectSentenceLanguage('Estamos preparados para el partido de mañana.')).toBe('es')
+		expect(await detectSentenceLanguage('Yes.')).toBeNull()
+	})
+
+	it('translates each line of a recording in two languages from its own language', async () => {
+		invoke.mockReset()
+		invoke.mockResolvedValue({ engine: '', models: [] })
+		const segments = [
+			{ start: 0, stop: 100, text: 'Nós nunca tivemos o luxo de ter todos os jogadores.' },
+			{ start: 100, stop: 200, text: 'Obrigado.' },
+			{ start: 200, stop: 300, text: 'For wingers and our three strikers, all of them ready to play.' },
+			{ start: 300, stop: 400, text: 'We never had the luxury of having everyone available.' },
+		]
+		const translation = await translateSegmentsOffline(segments, 'en')
+		// The Portuguese lines go through the engine from Portuguese; the English ones need nothing.
+		expect(invoke).toHaveBeenCalledTimes(1)
+		expect(invoke).toHaveBeenCalledWith('offline_translation_files', { source: 'pt', target: 'en' })
+		expect(translation.segments.map((segment) => segment.text)).toEqual(segments.map((segment) => segment.text))
 	})
 
 	it('keeps each segment’s timing and speaker, and reports progress by group', async () => {

@@ -119,6 +119,19 @@ export function mozillaCode(language: string): string | null {
 	return MOZILLA_CODES.find((code) => namesOf(code).some((known) => known === name || known.split(' (')[0] === name)) ?? null
 }
 
+/**
+ * The language of one sentence, when it is long enough to tell for sure (about 20 characters:
+ * "Acho que jogámos bem hoje." is Portuguese, "Yes." could be anything). For recordings where
+ * people switch languages.
+ */
+export async function detectSentenceLanguage(text: string): Promise<string | null> {
+	const sample = text.replace(/\s+/g, ' ').trim()
+	if (sample.length < 20) return null
+	const { eld } = await import('eld/small')
+	const result = eld.detect(sample.slice(0, 2_000))
+	return result.language && result.isReliable() ? mozillaCode(result.language) : null
+}
+
 /** The language of a text, as Mozilla's code; null when it is too short to tell. */
 export async function detectLanguage(text: string): Promise<string | null> {
 	const sample = text.replace(/\s+/g, ' ').trim().slice(0, 2_000)

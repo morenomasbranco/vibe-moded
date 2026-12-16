@@ -3,7 +3,7 @@ import * as fs from '@tauri-apps/plugin-fs'
 import { getLocale } from '~/paraglide/runtime.js'
 import { inputBudgetBytes, outputTokens, utf8Bytes, type AiClient } from './ai'
 import { usePersisted } from './config-store'
-import { translateOffline } from './offline-translation'
+import { detectSentenceLanguage, translateOffline } from './offline-translation'
 import type { Segment } from './transcript'
 
 /**
@@ -256,11 +256,22 @@ export async function translateSegmentsOffline(
 ): Promise<Translation> {
 	const texts = segments.map((segment) => segment.text)
 	const sample = texts.join('\n')
+	// Each line from the language it was said in, so a recording where people switch languages is
+	// translated whole; a line too short to tell goes with the rest.
+	const sources = await Promise.all(texts.map((text) => detectSentenceLanguage(text)))
+	const groups: { from: number; source: string | null }[] = []
+	sources.forEach((source, index) => {
+		const last = groups[groups.length - 1]
+		const sameAsLast = last && (source === null || source === last.source) && index - last.from < groupSize
+		if (!sameAsLast) groups.push({ from: index, source })
+	})
 	const lines: string[] = []
-	const total = Math.max(1, Math.ceil(texts.length / groupSize))
-	for (let done = 0; done < total; done++) {
+	const total = Math.max(1, groups.length)
+	for (const [done, group] of groups.entries()) {
 		onProgress?.({ done, total })
-		lines.push(...(await translateOffline(texts.slice(done * groupSize, (done + 1) * groupSize), targetLanguage, { sample })))
+		const to = groups[done + 1]?.from ?? texts.length
+		const options = group.source ? { source: group.source } : { sample }
+		lines.push(...(await translateOffline(texts.slice(group.from, to), targetLanguage, options)))
 	}
 	onProgress?.({ done: total, total })
 	return segmentsTranslation(segments, lines, targetLanguage)
