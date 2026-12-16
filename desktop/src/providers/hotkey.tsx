@@ -256,7 +256,7 @@ export function HotkeyProvider({ children }: { children: ReactNode }) {
 					await invoke('type_text', { text: resultText })
 				} else {
 					await clipboard.writeText(resultText)
-					await notify('Vibe', m.hotkeyTranscriptionCopied())
+					await notify(m.appTitle(), m.hotkeyTranscriptionCopied())
 				}
 				finishIndicator('completed', { output: hotkeyOutputModeRef.current })
 			} catch (error) {
@@ -273,7 +273,7 @@ export function HotkeyProvider({ children }: { children: ReactNode }) {
 					})
 				}
 				finishIndicator('error', { message })
-				await notify('Vibe', message)
+				await notify(m.appTitle(), message)
 			} finally {
 				releaseDictation()
 				// Dictated audio is not a project: once the text is out, nothing of the session is kept,
@@ -294,7 +294,7 @@ export function HotkeyProvider({ children }: { children: ReactNode }) {
 			if (!failure.sessionId || failure.sessionId !== dictationSession.current()) return
 			const message = failure.message || m.error()
 			finishIndicator('error', { message })
-			void notify('Vibe', message)
+			void notify(m.appTitle(), message)
 			releaseDictation()
 		})
 		return () => {

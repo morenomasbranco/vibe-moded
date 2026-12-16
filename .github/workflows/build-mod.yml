@@ -83,8 +83,8 @@ jobs:
                   VIBE_NO_UPDATER: "1"
               with:
                   tagName: mod-v__VERSION__
-                  releaseName: "Vibe (modified) v__VERSION__"
-                  releaseBody: "Vibe with live transcript while recording and automatic translation.\n\nUnsigned builds: on Windows choose More info > Run anyway; on macOS right-click the app > Open (or allow it in System Settings > Privacy & Security)."
+                  releaseName: "ZZ Live Transcript v__VERSION__"
+                  releaseBody: "ZZ Live Transcript, based on Vibe: live transcript while recording and automatic translation.\n\nUnsigned builds: on Windows choose More info > Run anyway; on macOS right-click the app > Open (or allow it in System Settings > Privacy & Security)."
                   prerelease: false
                   args: --target ${{ matrix.target_triple }} --config src-tauri/tauri.mod.conf.json
                   projectPath: "./desktop"

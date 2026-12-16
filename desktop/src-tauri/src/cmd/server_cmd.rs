@@ -24,7 +24,7 @@ fn engine_missing_message(dir: &Path, ffmpeg_present: bool) -> String {
         "ffmpeg is missing too"
     };
     format!(
-        "The transcription engine ({SERVER_BINARY_NAME}) is missing from {} ({ffmpeg}). An interrupted update or an antivirus can remove it. Install Vibe again to restore it.",
+        "The transcription engine ({SERVER_BINARY_NAME}) is missing from {} ({ffmpeg}). An interrupted update or an antivirus can remove it. Install ZZ Live Transcript again to restore it.",
         dir.display()
     )
 }

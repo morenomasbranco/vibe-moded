@@ -147,7 +147,7 @@ pub fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
             .inner_size(800.0, 700.0)
             .min_inner_size(800.0, 700.0)
             .center()
-            .title("Vibe")
+            .title("ZZ Live Transcript")
             .resizable(true)
             .focused(shown)
             .shadow(true)

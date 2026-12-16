@@ -1,6 +1,8 @@
 {
+	"productName": "ZZ Live Transcript",
 	"bundle": {
 		"createUpdaterArtifacts": false,
+		"icon": ["icons-zz/32x32.png", "icons-zz/128x128.png", "icons-zz/128x128@2x.png", "icons-zz/icon.icns", "icons-zz/icon.ico"],
 		"macOS": {
 			"signingIdentity": "-"
 		}
