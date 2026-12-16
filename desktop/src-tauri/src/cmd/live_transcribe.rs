@@ -61,18 +61,35 @@ fn is_preview_piece(path: &Path) -> bool {
 #[tauri::command]
 pub async fn transcribe_live_preview(
     options: TranscribeOptions,
+    keep: Option<bool>,
     server_state: State<'_, Mutex<ServerState>>,
 ) -> Result<Vec<Segment>, CommandError> {
-    let path = PathBuf::from(&options.path);
-    if !is_preview_piece(&path) {
+    let path = preview_piece(&options.path)?;
+    let result = transcribe_piece(&options, &server_state).await;
+    // Added: `keep` leaves the piece for a second try in another language (`remove_live_piece`).
+    if !keep.unwrap_or(false) {
+        std::fs::remove_file(&path).ok();
+    }
+    result
+}
+
+/// Added: remove a piece kept by `transcribe_live_preview`.
+#[tauri::command]
+pub fn remove_live_piece(path: String) -> Result<(), CommandError> {
+    let path = preview_piece(&path)?;
+    std::fs::remove_file(&path).ok();
+    Ok(())
+}
+
+fn preview_piece(path: &str) -> Result<PathBuf, CommandError> {
+    let piece = PathBuf::from(path);
+    if !is_preview_piece(&piece) {
         return Err(CommandError {
             code: "invalid_request".to_string(),
-            message: format!("Not a live preview piece: {}", options.path),
+            message: format!("Not a live preview piece: {path}"),
         });
     }
-    let result = transcribe_piece(&options, &server_state).await;
-    std::fs::remove_file(&path).ok();
-    result
+    Ok(piece)
 }
 
 async fn transcribe_piece(

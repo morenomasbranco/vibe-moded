@@ -7,6 +7,7 @@ import type { Preference } from '~/providers/preference'
 import { createClient } from './ai'
 import * as config from './config'
 import { runsOnCpuHere } from './gpu-memory'
+import { createLanguageGuard, detectSpokenLanguage } from './live-language'
 import { withoutUnsupportedOptions } from './model'
 import type { RecordingController } from './recording-controller'
 import type { Segment } from './transcript'
@@ -137,6 +138,7 @@ function createRunner(deps: Deps) {
 	let translations: Promise<void> = Promise.resolve()
 	let translationErrorShown = false
 	let fallingBehind = false
+	let guard = createLanguageGuard([])
 
 	/** Added: pieces are short so the text follows the speaker; while two or more wait for the
 	 * engine they get longer, until it catches up. */
@@ -202,6 +204,23 @@ function createRunner(deps: Deps) {
 		})
 	}
 
+	/** Added: with automatic detection, a piece in a stray language is transcribed again in the
+	 * language heard last (see `live-language.ts`). */
+	async function transcribePiece(piece: PiecePayload) {
+		const pieceOptions = await options(piece.path)
+		if (!('lang' in pieceOptions) || pieceOptions.lang !== 'auto') {
+			return piecesText(await invoke<Segment[]>('transcribe_live_preview', { options: pieceOptions }))
+		}
+		try {
+			const text = piecesText(await invoke<Segment[]>('transcribe_live_preview', { options: pieceOptions, keep: true }))
+			const retryIn = guard.judge(await detectSpokenLanguage(text))
+			if (!retryIn) return text
+			return piecesText(await invoke<Segment[]>('transcribe_live_preview', { options: { ...pieceOptions, lang: retryIn } }))
+		} finally {
+			void invoke('remove_live_piece', { path: piece.path }).catch(() => {})
+		}
+	}
+
 	async function run() {
 		if (running) return
 		running = true
@@ -214,8 +233,7 @@ function createRunner(deps: Deps) {
 				update({ transcribing: true })
 				try {
 					await ensureModel(piece.sessionId)
-					const segments = await invoke<Segment[]>('transcribe_live_preview', { options: await options(piece.path) })
-					const text = piecesText(segments)
+					const text = await transcribePiece(piece)
 					if (!text || HALLUCINATIONS.test(text)) {
 						removePiece(piece.sessionId, piece.index)
 					} else {
@@ -248,6 +266,8 @@ function createRunner(deps: Deps) {
 			queue = []
 			translationErrorShown = false
 			setFallingBehind(false)
+			const preference = deps.preference()
+			guard = createLanguageGuard([preference.modelOptions.lang, 'en', deps.translation().targetLanguage])
 			update({ ...EMPTY, sessionId })
 		},
 		/** The recording stopped: what was not transcribed yet is dropped, the text stays on screen. */

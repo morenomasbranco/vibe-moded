@@ -55,5 +55,6 @@ export const livePreviewHandlers: CommandHandlerMap = {
 		const [text] = MOCK_LIVE_LINES[piece % MOCK_LIVE_LINES.length]
 		return [{ start: 0, stop: 350, text: ` ${text}` }]
 	},
+	remove_live_piece: () => undefined,
 	discard_live_preview: () => undefined,
 }
