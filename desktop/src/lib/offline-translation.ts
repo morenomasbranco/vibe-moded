@@ -1,6 +1,7 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { toast } from 'sonner'
+import { isEuropeanPortuguese, toEuropeanPortuguese } from '~/lib/european-portuguese'
 import { m } from '~/paraglide/messages.js'
 
 /**
@@ -250,7 +251,8 @@ export interface OfflineOptions {
 
 /**
  * Translate each text into `target`, one result per text in the same order. Texts already in
- * that language come back unchanged. The first use of a language downloads its files.
+ * that language come back unchanged. The first use of a language downloads its files. Into
+ * European Portuguese, the result is adapted by `toEuropeanPortuguese`.
  */
 export async function translateOffline(texts: string[], target: string, options: OfflineOptions = {}): Promise<string[]> {
 	const targetCode = mozillaCode(target)
@@ -269,6 +271,8 @@ export async function translateOffline(texts: string[], target: string, options:
 		await engine.start(files.engine)
 		const keys: string[] = []
 		for (const model of files.models) keys.push(await engine.load(model))
-		return engine.translate(keys, texts)
+		const translated = await engine.translate(keys, texts)
+		// Mozilla's one Portuguese model leans Brazilian; Portugal gets its own words and grammar.
+		return isEuropeanPortuguese(target) ? translated.map(toEuropeanPortuguese) : translated
 	})
 }
