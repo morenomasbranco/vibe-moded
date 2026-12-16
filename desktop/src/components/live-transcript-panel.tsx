@@ -23,7 +23,7 @@ export default function LiveTranscriptPanel() {
 	const scrollRef = useRef<HTMLDivElement>(null)
 	const stickRef = useRef(true)
 
-	const translating = translation.live && Boolean(translation.targetLanguage.trim())
+	const translating = translation.auto && translation.live && Boolean(translation.targetLanguage.trim())
 	const hasTranslation = pieces.some((piece) => piece.translation !== undefined)
 	const showTranslation = (translating || hasTranslation) && mode !== 'original'
 	const showOriginal = !(translating || hasTranslation) || mode !== 'translation'

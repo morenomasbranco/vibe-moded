@@ -821,7 +821,7 @@
 	"translateAutomatically": "Traduzir automaticamente",
 	"translateAutomaticallyDescription": "Todas as transcrições concluídas (gravações e ficheiros) são traduzidas para a língua abaixo.",
 	"translateLive": "Traduzir a transcrição em tempo real",
-	"translateLiveDescription": "Durante a gravação, cada novo trecho da transcrição em tempo real também é traduzido.",
+	"translateLiveDescription": "Durante a gravação, cada novo trecho da transcrição em tempo real também é traduzido. Funciona enquanto “Traduzir automaticamente” estiver ligado.",
 	"translationTargetLanguage": "Traduzir para",
 	"translationOtherLanguage": "Outra…",
 	"translationOtherLanguagePlaceholder": "Nome da língua, ex.: Esperanto",

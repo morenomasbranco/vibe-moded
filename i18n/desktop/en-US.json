@@ -821,7 +821,7 @@
 	"translateAutomatically": "Translate automatically",
 	"translateAutomaticallyDescription": "Every finished transcript (recordings and files) is translated into the language below.",
 	"translateLive": "Translate the live transcript",
-	"translateLiveDescription": "While recording, each new piece of the live transcript is translated as well.",
+	"translateLiveDescription": "While recording, each new piece of the live transcript is translated as well. Works while “Translate automatically” is on.",
 	"translationTargetLanguage": "Translate into",
 	"translationOtherLanguage": "Other…",
 	"translationOtherLanguagePlaceholder": "Language name, e.g. Esperanto",

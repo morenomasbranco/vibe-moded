@@ -25,7 +25,11 @@ export function TranslationSection({ onOpenAi }: { onOpenAi: () => void }) {
 					<Switch checked={translation.auto} onCheckedChange={(auto) => setTranslation({ ...translation, auto })} />
 				</SettingsRow>
 				<SettingsRow label={m.translateLive()} description={m.translateLiveDescription()} clampDescription={false}>
-					<Switch checked={translation.live} onCheckedChange={(value) => setTranslation({ ...translation, live: value })} />
+					<Switch
+						checked={translation.auto && translation.live}
+						disabled={!translation.auto}
+						onCheckedChange={(value) => setTranslation({ ...translation, live: value })}
+					/>
 				</SettingsRow>
 				<div className="space-y-2 px-4 py-3">
 					<p className="text-sm text-foreground">{m.translationTargetLanguage()}</p>

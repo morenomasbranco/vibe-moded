@@ -137,7 +137,8 @@ function createRunner(deps: Deps) {
 
 	function translate(sessionId: string, index: number, text: string) {
 		const settings = deps.translation()
-		if (!settings.live || !settings.targetLanguage.trim()) return
+		// Only once the user turned translation on: it needs an AI connection, which a fresh install has not.
+		if (!settings.auto || !settings.live || !settings.targetLanguage.trim()) return
 		const language = settings.targetLanguage
 		updatePiece(sessionId, index, { translation: null, translationLanguage: language })
 		translations = translations.then(async () => {
