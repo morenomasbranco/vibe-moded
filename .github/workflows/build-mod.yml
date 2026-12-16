@@ -1,0 +1,91 @@
+name: Build modified version
+
+# Builds unsigned installers of the modified version (live transcript and
+# automatic translation) for Windows, macOS and Linux, and attaches them to a
+# GitHub release named mod-v<version>. Needs no secrets.
+
+on:
+    workflow_dispatch:
+    push:
+        branches:
+            - main
+
+concurrency:
+    group: build-mod-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    build:
+        timeout-minutes: 120
+        permissions:
+            contents: write
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - platform: "macos-latest"
+                      target_triple: "aarch64-apple-darwin"
+                    - platform: "macos-latest"
+                      target_triple: "x86_64-apple-darwin"
+                    - platform: "ubuntu-22.04"
+                      target_triple: "x86_64-unknown-linux-gnu"
+                    - platform: "windows-latest"
+                      target_triple: "x86_64-pc-windows-msvc"
+
+        runs-on: ${{ matrix.platform }}
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: setup pnpm
+              uses: pnpm/action-setup@v4
+              with:
+                  package_json_file: desktop/package.json
+
+            - name: setup Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+                  cache: pnpm
+                  cache-dependency-path: desktop/pnpm-lock.yaml
+
+            - name: setup uv
+              uses: astral-sh/setup-uv@v5
+
+            - name: setup chore
+              uses: getchore/setup-chore@v1
+              with:
+                  version: v1.6.0
+
+            - name: Rust cache
+              uses: swatinem/rust-cache@v2
+
+            - name: Install Rust stable
+              uses: dtolnay/rust-toolchain@stable
+              with:
+                  targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+            - name: Install frontend dependencies
+              run: pnpm install
+              working-directory: ./desktop
+
+            - name: Install Linux build dependencies
+              if: runner.os == 'Linux'
+              run: chore linux-deps
+
+            - name: Fetch the sidecars for ${{ matrix.target_triple }}
+              run: chore setup ${{ matrix.target_triple }}
+
+            - name: Build
+              uses: tauri-apps/tauri-action@v0
+              env:
+                  GITHUB_TOKEN: ${{ github.token }}
+                  # The modified version never updates itself to an official release.
+                  VIBE_NO_UPDATER: "1"
+              with:
+                  tagName: mod-v__VERSION__
+                  releaseName: "Vibe (modified) v__VERSION__"
+                  releaseBody: "Vibe with live transcript while recording and automatic translation.\n\nUnsigned builds: on Windows choose More info > Run anyway; on macOS right-click the app > Open (or allow it in System Settings > Privacy & Security)."
+                  prerelease: false
+                  args: --target ${{ matrix.target_triple }} --config src-tauri/tauri.mod.conf.json
+                  projectPath: "./desktop"
+                  tauriScript: pnpm exec tauri

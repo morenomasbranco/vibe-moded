@@ -116,7 +116,7 @@ impl Default for Updater {
 
 /// Checking on a schedule only makes sense for an installed release build.
 fn scheduled() -> bool {
-    !cfg!(debug_assertions) && !cfg!(feature = "e2e")
+    !cfg!(debug_assertions) && !cfg!(feature = "e2e") && !channel::disabled()
 }
 
 fn snapshot(app: &AppHandle, inner: &Inner) -> Snapshot {

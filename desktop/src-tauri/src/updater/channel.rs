@@ -58,8 +58,17 @@ impl Settings {
     }
 }
 
+/// Added: a build made with `VIBE_NO_UPDATER` set (the modified version) never updates itself,
+/// so an official release can never replace it.
+pub fn disabled() -> bool {
+    option_env!("VIBE_NO_UPDATER").is_some_and(|value| !value.is_empty())
+}
+
 /// Ask the channel whether a newer version exists.
 pub async fn check(app: &AppHandle, channel: Channel) -> Result<Option<Update>, String> {
+    if disabled() {
+        return Ok(None);
+    }
     let url = channel.url().parse().map_err(|error| format!("{error:?}"))?;
     app.updater_builder()
         .endpoints(vec![url])

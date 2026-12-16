@@ -246,22 +246,24 @@ pub fn preview_root() -> PathBuf {
     crate::ffmpeg::get_vibe_temp_folder().join(LIVE_PREVIEW_FOLDER)
 }
 
-fn write_wav(path: &Path, samples: &[f32]) -> Result<(), hound::Error> {
+fn write_wav(path: &Path, samples: &[f32]) -> std::io::Result<()> {
+    use super::wav::{header, SampleFormat, WavFormat};
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let spec = hound::WavSpec {
-        channels: 1,
+    let format = WavFormat {
         sample_rate: PREVIEW_RATE,
-        bits_per_sample: 16,
-        sample_format: hound::SampleFormat::Int,
+        channels: 1,
+        sample_format: SampleFormat::I16,
     };
-    let partial = path.with_extension("wav.part");
-    let mut writer = hound::WavWriter::create(&partial, spec)?;
+    let mut bytes = Vec::with_capacity(44 + samples.len() * 2);
+    bytes.extend_from_slice(&header(&format, (samples.len() * 2) as u32));
     for sample in samples {
-        writer.write_sample((sample * f32::from(i16::MAX)) as i16)?;
+        let value = (sample.clamp(-1.0, 1.0) * f32::from(i16::MAX)) as i16;
+        bytes.extend_from_slice(&value.to_le_bytes());
     }
-    writer.finalize()?;
+    let partial = path.with_extension("wav.part");
+    std::fs::write(&partial, &bytes)?;
     std::fs::rename(&partial, path)?;
     Ok(())
 }
