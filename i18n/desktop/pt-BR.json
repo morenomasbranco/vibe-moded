@@ -836,5 +836,7 @@
 	"translationOfflineUnsupported": "A tradução gratuita ainda não inclui {language}. Escolha outra língua ou traduza com o Assistente de IA.",
 	"translationOfflineShort": "Tradução gratuita neste computador (Mozilla). Pode mudar em Configurações → Tradução.",
 	"translationFailed": "A tradução falhou",
+	"translationShowOriginal": "Mostrar original",
+	"translationOriginal": "Original",
 	"translationEmpty": "Ainda não há tradução. Use Traduzir na barra de ferramentas ou ative a tradução automática."
 }

@@ -836,5 +836,7 @@
 	"translationOfflineUnsupported": "The free translation does not cover {language} yet. Choose another language, or translate with the AI Assistant.",
 	"translationOfflineShort": "Free translation on this computer (Mozilla). Change it in Settings → Translation.",
 	"translationFailed": "Translation failed",
+	"translationShowOriginal": "Show original",
+	"translationOriginal": "Original",
 	"translationEmpty": "No translation yet. Use Translate in the toolbar, or turn on automatic translation."
 }
