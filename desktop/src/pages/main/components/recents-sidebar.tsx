@@ -28,7 +28,8 @@ import { useSession } from '../session'
 import { isPreparing, stageLabel } from './preparing-state'
 import RetranscribeDialog from './retranscribe-dialog'
 import type { Job } from '../hooks/use-transcribe-queue'
-import zzMark from '~/assets/zz-mark.png'
+import zzLogoDark from '~/assets/zz-logo-dark.png'
+import zzLogoLight from '~/assets/zz-logo-light.png'
 
 /** Resize bounds: never narrower than the rows need, never much wider than the default. */
 const DEFAULT_WIDTH = 288
@@ -428,10 +429,10 @@ export default function RecentsSidebar() {
 			{/* Titlebar strip: hosts the toggle beside the macOS traffic lights (ChatGPT style). */}
 			<div data-tauri-drag-region className="h-14 shrink-0" />
 			{/* Codex-style: the wordmark gets its own row under the titlebar strip. */}
-			<div className="flex items-center gap-2 px-4 pt-0.5 pb-2">
-				{/* Added: the zerozero mark in place of the Vibe wordmark. */}
-				<img src={zzMark} alt="" draggable={false} className="h-[22px] w-auto select-none" />
-				<span className="select-none text-[17px] font-semibold tracking-[-0.03em] text-foreground">{m.appTitle()}</span>
+			<div className="px-4 pt-0.5 pb-2">
+				{/* Added: the zerozero logo in place of the Vibe wordmark; its white letters turn dark on a light theme. */}
+				<img src={zzLogoLight} alt={m.appTitle()} draggable={false} className="h-[22px] w-auto select-none dark:hidden" />
+				<img src={zzLogoDark} alt={m.appTitle()} draggable={false} className="hidden h-[22px] w-auto select-none dark:block" />
 			</div>
 			<div className="px-2">
 				<button
