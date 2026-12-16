@@ -22,6 +22,12 @@ export default defineConfig(async () => ({
 		}),
 	],
 
+	// The modified version is built with VIBE_NO_UPDATER set: it never updates itself, so the
+	// update settings are hidden too.
+	define: {
+		'import.meta.env.VIBE_NO_UPDATER': JSON.stringify(process.env.VIBE_NO_UPDATER ?? ''),
+	},
+
 	resolve: {
 		alias: {
 			'~': '/src',

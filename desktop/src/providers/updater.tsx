@@ -16,6 +16,8 @@ export type { UpdateChannel, UpdateState } from '~/lib/updater'
 /** Dev-only: pretend an update is waiting so the update affordances can be eyeballed. */
 export const FAKE_UPDATE_KEY = 'vibe_fake_update'
 export const devToolsEnabled = import.meta.env.DEV
+/** Added: the modified version never updates itself, so it shows no update settings. */
+export const updatesDisabled = Boolean(import.meta.env.VIBE_NO_UPDATER)
 
 /** Which control asked for the install; telemetry only. */
 export type UpdateInstallSource = 'dot' | 'banner' | 'settings' | 'notice' | 'menu'
@@ -163,7 +165,7 @@ export function UpdaterProvider({ children }: { children: React.ReactNode }) {
 		<UpdaterContext.Provider
 			value={{
 				state,
-				availableUpdate: hasAvailableUpdate(state) || fakeUpdate,
+				availableUpdate: !updatesDisabled && (hasAvailableUpdate(state) || fakeUpdate),
 				updateApp,
 				checkNow,
 				channel,

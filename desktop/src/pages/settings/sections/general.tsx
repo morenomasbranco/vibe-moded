@@ -11,7 +11,7 @@ import { ReactComponent as LinkIcon } from '~/icons/link.svg'
 import * as config from '~/lib/config'
 import { DisplayLanguageInput } from '~/components/display-language-input'
 import { Switch } from '~/components/ui/switch'
-import { UpdaterContext } from '~/providers/updater'
+import { UpdaterContext, updatesDisabled } from '~/providers/updater'
 import { SettingsGroup, SettingsRow, type SettingsViewModel } from './shared'
 
 /**
@@ -109,12 +109,16 @@ export function GeneralSection({ vm }: { vm: SettingsViewModel }) {
 				<SettingsRow label={m.preventSleep()} description={m.generalAwakeInfo()}>
 					<Switch checked={vm.preference.preventSleep} onCheckedChange={vm.preference.setPreventSleep} />
 				</SettingsRow>
-				<SettingsRow label={m.autoUpdate()} description={m.autoUpdateInfo()}>
-					<Switch checked={autoUpdate} onCheckedChange={(on) => void setAutoUpdate(on)} />
-				</SettingsRow>
-				<SettingsRow label={m.betaUpdates()} description={m.betaUpdatesInfo()}>
-					<Switch checked={channel === 'beta'} onCheckedChange={(on) => void setChannel(on ? 'beta' : 'stable')} />
-				</SettingsRow>
+				{!updatesDisabled && (
+					<>
+						<SettingsRow label={m.autoUpdate()} description={m.autoUpdateInfo()}>
+							<Switch checked={autoUpdate} onCheckedChange={(on) => void setAutoUpdate(on)} />
+						</SettingsRow>
+						<SettingsRow label={m.betaUpdates()} description={m.betaUpdatesInfo()}>
+							<Switch checked={channel === 'beta'} onCheckedChange={(on) => void setChannel(on ? 'beta' : 'stable')} />
+						</SettingsRow>
+					</>
+				)}
 			</SettingsGroup>
 
 			<section className="space-y-2">
