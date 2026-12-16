@@ -169,6 +169,9 @@ const TranscriptRow = memo(function TranscriptRow({
 										single ? 'block' : 'box-decoration-clone py-[2px] transition-colors duration-300',
 										editable && 'cursor-text',
 										!single && (sentence.id === activeId ? 'bg-foreground/[0.09]' : 'hover:bg-foreground/[0.05]'),
+										// Added: each paragraph between «» quotes, drawn by CSS so they never enter the text.
+										position === 0 && "before:content-['«']",
+										position === row.sentences.length - 1 && "after:content-['»']",
 									)}>
 									<Highlight text={sentence.text} query={query} />
 								</span>

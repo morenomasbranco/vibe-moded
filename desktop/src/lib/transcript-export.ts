@@ -1,5 +1,6 @@
 import type { TextFormat } from '~/components/format-select'
 import { formatTimestamp, speakerName, type Segment, type SpeakerNames } from '~/lib/transcript'
+import { quoted } from '~/lib/quotes'
 import { linesForExport, type LinesMode } from '~/lib/transcript-grouping'
 
 export type TranscriptExportContent = 'transcript' | 'summary' | 'both'
@@ -21,7 +22,9 @@ const READABLE_FORMATS: TextFormat[] = ['normal', 'md', 'html', 'docx', 'pdf']
 
 /** The lines a format is written from: a readable one follows the transcript's Lines view. */
 export function segmentsForFormat(format: TextFormat, segments: Segment[], lines: LinesMode): Segment[] {
-	return READABLE_FORMATS.includes(format) ? linesForExport(segments, lines) : segments
+	if (!READABLE_FORMATS.includes(format)) return segments
+	// Added: each paragraph between «» quotes.
+	return linesForExport(segments, lines).map((segment) => ({ ...segment, text: quoted(segment.text) }))
 }
 
 export function includesTranscript(content: TranscriptExportContent) {

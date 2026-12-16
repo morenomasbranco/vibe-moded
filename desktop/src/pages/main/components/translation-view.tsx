@@ -9,6 +9,7 @@ import { m } from '~/paraglide/messages.js'
 import { Button } from '~/components/ui/button'
 import { Spinner } from '~/components/ui/spinner'
 import { cn } from '~/lib/style'
+import { quoted } from '~/lib/quotes'
 import { asSrt, asText, formatTimestamp, speakerName } from '~/lib/transcript'
 import { usePersisted } from '~/lib/config-store'
 import { languageLabel } from '~/lib/translation'
@@ -38,12 +39,14 @@ export default function TranslationView({ job, options }: { job: Job; options: T
 	const error = translations.errors[job.id]
 
 	/** What Copy and the files hold: with the original shown, each line in both languages. */
-	function exported() {
+	function exported(quote = true) {
 		if (!translation) return []
-		if (!showOriginal) return translation.segments
+		// Added: in Copy and TXT each paragraph is between «» quotes; subtitles keep the bare text.
+		const text = (value: string) => (quote ? quoted(value) : value.trim())
+		if (!showOriginal) return translation.segments.map((segment) => ({ ...segment, text: text(segment.text) }))
 		return translation.segments.map((segment, index) => {
 			const original = originalOf(job, index, segment.start)
-			return original ? { ...segment, text: `${original.trim()}\n${segment.text.trim()}` } : segment
+			return { ...segment, text: original ? `${text(original)}\n${text(segment.text)}` : text(segment.text) }
 		})
 	}
 
@@ -77,7 +80,7 @@ export default function TranslationView({ job, options }: { job: Job; options: T
 				defaultPath: directory ? await join(directory, name) : name,
 			})
 			if (!target) return
-			const text = format === 'srt' ? asSrt(exported(), m.speakerPrefix(), job.speakerNames) : plainText()
+			const text = format === 'srt' ? asSrt(exported(false), m.speakerPrefix(), job.speakerNames) : plainText()
 			await fs.writeTextFile(target, text)
 			toast.success(m.saveSuccess(), { description: name, position: 'bottom-center' })
 		} catch (failure) {
@@ -170,11 +173,11 @@ export default function TranslationView({ job, options }: { job: Job; options: T
 									)}
 									{showOriginal ? (
 										<div className="grid gap-x-6 gap-y-1 md:grid-cols-2">
-											<p className="leading-relaxed text-muted-foreground">{originalOf(job, index, segment.start)}</p>
-											<p className="leading-relaxed text-foreground">{segment.text}</p>
+											<p className="leading-relaxed text-muted-foreground">{quoted(originalOf(job, index, segment.start))}</p>
+											<p className="leading-relaxed text-foreground">{quoted(segment.text)}</p>
 										</div>
 									) : (
-										<p className="leading-relaxed text-foreground">{segment.text}</p>
+										<p className="leading-relaxed text-foreground">{quoted(segment.text)}</p>
 									)}
 								</div>
 							</div>
