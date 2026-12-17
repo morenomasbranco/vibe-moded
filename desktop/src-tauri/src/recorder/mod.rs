@@ -18,6 +18,8 @@ pub mod linux;
 pub mod live;
 // Added: a transcribable copy of the recording while it runs.
 pub mod live_preview;
+// Added: the live transcript as one continuous stream (Apple's engine or Nemotron).
+pub mod live_stream;
 pub mod manifest;
 pub mod session;
 pub mod status;
@@ -382,9 +384,7 @@ impl Session {
     /// Hand one message to the writer. `stop_ns` is set once Stop was pressed: buffers that
     /// arrive after it are the recording's tail.
     fn absorb(&self, writer: &mut SessionWriter, stop_ns: Option<u64>, message: Msg) {
-        if stop_ns.is_none() {
-            self.preview_chunk(&message);
-        }
+        self.preview_chunk(&message, stop_ns);
         let warnings = match message {
             Msg::Chunk {
                 source,
@@ -463,6 +463,7 @@ impl Session {
         while let Ok(message) = rx.try_recv() {
             self.absorb(&mut writer, Some(stop_ns), message);
         }
+        self.preview_finish();
         crate::meeting_prompt::recording_stopped(&self.app);
         crate::recording_indicator::recording_finished(&self.app);
         lock(&recorder.last_status).clear();

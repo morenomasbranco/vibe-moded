@@ -351,6 +351,37 @@ pub async fn get_api_base_url(server_state: State<'_, Mutex<ServerState>>) -> Co
     Ok(state.process.as_ref().map(|process| process.base_url()))
 }
 
+/// The engine process, started (or restarted to apply the settings) when it is not running.
+/// Shared by `start_api_server` and the live stream, which needs the engine but no model of it.
+pub fn ensure_server<'a>(
+    app_handle: &tauri::AppHandle,
+    state: &'a mut ServerState,
+    unload_timeout_minutes: u32,
+) -> Result<&'a crate::server::ServerProcess> {
+    let cpu_variant = crate::cmd::config::cpu_variant(app_handle);
+    if state.process.as_mut().is_some_and(|process| !process.is_alive()) {
+        tracing::warn!("cached server process is no longer running; restarting it");
+        state.process = None;
+    }
+    if state
+        .process
+        .as_ref()
+        .is_some_and(|process| process.unload_timeout_minutes() != unload_timeout_minutes || process.cpu_variant() != cpu_variant)
+    {
+        tracing::debug!(unload_timeout_minutes, ?cpu_variant, "restarting server to apply settings");
+        // Dropping ServerProcess kills and waits for its child process via its Drop implementation.
+        state.process = None;
+    }
+    if state.process.is_none() {
+        let binary_path = resolve_server_binary(app_handle)?;
+        let ffmpeg_path = resolve_ffmpeg_path(app_handle);
+        let process =
+            crate::server::ServerProcess::spawn(&binary_path, ffmpeg_path.as_deref(), unload_timeout_minutes, cpu_variant)?;
+        state.process = Some(process);
+    }
+    state.process.as_ref().context("API server process missing")
+}
+
 #[tauri::command]
 pub async fn start_api_server(
     app_handle: tauri::AppHandle,
@@ -358,24 +389,7 @@ pub async fn start_api_server(
     unload_timeout_minutes: u32,
 ) -> CommandResult<String> {
     let mut state_guard = server_state.lock().await;
-    let cpu_variant = crate::cmd::config::cpu_variant(&app_handle);
-    if state_guard
-        .process
-        .as_ref()
-        .is_some_and(|process| process.unload_timeout_minutes() != unload_timeout_minutes || process.cpu_variant() != cpu_variant)
-    {
-        tracing::debug!(unload_timeout_minutes, ?cpu_variant, "restarting server to apply settings");
-        // Dropping ServerProcess kills and waits for its child process via its Drop implementation.
-        state_guard.process = None;
-    }
-    if state_guard.process.is_none() {
-        let binary_path = resolve_server_binary(&app_handle)?;
-        let ffmpeg_path = resolve_ffmpeg_path(&app_handle);
-        let process =
-            crate::server::ServerProcess::spawn(&binary_path, ffmpeg_path.as_deref(), unload_timeout_minutes, cpu_variant)?;
-        state_guard.process = Some(process);
-    }
-    let process = state_guard.process.as_ref().context("API server process missing")?;
+    let process = ensure_server(&app_handle, &mut state_guard, unload_timeout_minutes)?;
     let base_url = process.base_url();
     // Best-effort: an agent losing the hint is not a reason to fail starting the server.
     crate::cmd::config::set_api_base_url(&app_handle, Some(&base_url)).log_error();

@@ -39,10 +39,19 @@ export function engineOf(settings: TranslationSettings): TranslationEngine {
 export interface LiveTranscriptSettings {
 	/** Transcribe while recording, shown under the recording clock. */
 	enabled: boolean
+	/**
+	 * Added: `auto` listens continuously (Apple's engine on macOS, Nemotron elsewhere) when it can;
+	 * `classic` always cuts the recording into pieces and transcribes them with the chosen model.
+	 */
+	engine?: LiveEngineSetting
+	/** Added: the offer to download the continuous Nemotron model was dismissed. */
+	streamOfferDismissed?: boolean
 }
 
+export type LiveEngineSetting = 'auto' | 'classic'
+
 export const DEFAULT_TRANSLATION_SETTINGS: TranslationSettings = { auto: false, targetLanguage: 'pt-PT', live: true, engine: 'offline' }
-export const DEFAULT_LIVE_TRANSCRIPT_SETTINGS: LiveTranscriptSettings = { enabled: true }
+export const DEFAULT_LIVE_TRANSCRIPT_SETTINGS: LiveTranscriptSettings = { enabled: true, engine: 'auto' }
 
 export function useTranslationSettings() {
 	return usePersisted<TranslationSettings>(TRANSLATION_SETTINGS_KEY, DEFAULT_TRANSLATION_SETTINGS)

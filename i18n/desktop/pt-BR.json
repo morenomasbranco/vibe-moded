@@ -839,5 +839,19 @@
 	"liveCopyOriginal": "Copiar original",
 	"liveCopyTranslation": "Copiar tradução",
 	"translationOriginal": "Original",
-	"translationEmpty": "Ainda não há tradução. Use Traduzir na barra de ferramentas ou ative a tradução automática."
+	"translationEmpty": "Ainda não há tradução. Use Traduzir na barra de ferramentas ou ative a tradução automática.",
+	"liveEngineApple": "Apple",
+	"liveEngineNemotron": "Nemotron",
+	"liveInstallingApple": "A preparar o reconhecimento de voz da Apple…",
+	"liveListeningStream": "A ouvir… as palavras aparecem à medida que são ditas.",
+	"liveStreamOffer": "Para uma transcrição que acompanha quem fala palavra a palavra, descarregue o modelo contínuo Nemotron ({size}).",
+	"liveStreamOfferDownload": "Descarregar",
+	"liveStreamOfferDownloading": "A descarregar… {percent}%",
+	"liveStreamOfferReady": "Descarregado. A próxima gravação já ouve em contínuo.",
+	"liveStreamOfferFailed": "A transferência não terminou. Tente mais tarde.",
+	"liveStreamOfferDismiss": "Dispensar",
+	"liveEngineSetting": "Motor do tempo real",
+	"liveEngineAuto": "Contínuo (Apple no macOS, Nemotron nos outros sistemas)",
+	"liveEngineClassic": "Clássico (por pedaços, com o modelo escolhido)",
+	"liveEngineDescription": "Um motor contínuo mostra cada palavra à medida que é dita. No macOS 26 é o da própria Apple, como nas Notas; nos outros sistemas precisa do modelo Nemotron, que a transcrição em tempo real oferece para descarregar."
 }

@@ -115,30 +115,57 @@ pub(crate) unsafe fn attention(
     d_model: i64,
     heads: i64,
 ) -> Tensor {
-    let time = (*x).ne[1];
-    let batch = (*x).ne[2];
+    attention_kv(
+        ctx, x, x, pos, mask, q_w, k_w, v_w, out_w, pos_w, bias_u, bias_v, d_model, heads,
+    )
+}
+
+/// Relative-position attention of the frames `xq` over the frames `xkv`, the last of which are
+/// `xq` themselves (a cache of earlier frames before them). `pos` holds `2 * keys - 1`
+/// positions and `mask` is `[keys, queries]`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) unsafe fn attention_kv(
+    ctx: Context,
+    xq: Tensor,
+    xkv: Tensor,
+    pos: Tensor,
+    mask: Tensor,
+    q_w: Tensor,
+    k_w: Tensor,
+    v_w: Tensor,
+    out_w: Tensor,
+    pos_w: Tensor,
+    bias_u: Tensor,
+    bias_v: Tensor,
+    d_model: i64,
+    heads: i64,
+) -> Tensor {
+    let time = (*xq).ne[1];
+    let keys = (*xkv).ne[1];
+    let batch = (*xq).ne[2];
     let head = d_model / heads;
     let scale = 1.0 / (head as f32).sqrt();
-    let mut q = sys::ggml_mul_mat(ctx, q_w, x);
-    let mut k = sys::ggml_mul_mat(ctx, k_w, x);
-    let mut v = sys::ggml_mul_mat(ctx, v_w, x);
+    let mut q = sys::ggml_mul_mat(ctx, q_w, xq);
+    let mut k = sys::ggml_mul_mat(ctx, k_w, xkv);
+    let mut v = sys::ggml_mul_mat(ctx, v_w, xkv);
     let mut p = sys::ggml_mul_mat(ctx, pos_w, pos);
     q = sys::ggml_reshape_4d(ctx, q, head, heads, time, batch);
     let mut qu = sys::ggml_add(ctx, q, bias_u);
     let mut qv = sys::ggml_add(ctx, q, bias_v);
     qu = sys::ggml_permute(ctx, qu, 0, 2, 1, 3);
     qv = sys::ggml_cont(ctx, sys::ggml_permute(ctx, qv, 0, 2, 1, 3));
-    k = sys::ggml_permute(ctx, sys::ggml_reshape_4d(ctx, k, head, heads, time, batch), 0, 2, 1, 3);
-    v = sys::ggml_permute(ctx, sys::ggml_reshape_4d(ctx, v, head, heads, time, batch), 0, 2, 1, 3);
+    k = sys::ggml_permute(ctx, sys::ggml_reshape_4d(ctx, k, head, heads, keys, batch), 0, 2, 1, 3);
+    v = sys::ggml_permute(ctx, sys::ggml_reshape_4d(ctx, v, head, heads, keys, batch), 0, 2, 1, 3);
     p = sys::ggml_cont(
         ctx,
-        sys::ggml_permute(ctx, sys::ggml_reshape_4d(ctx, p, head, heads, 2 * time - 1, 1), 0, 2, 1, 3),
+        sys::ggml_permute(ctx, sys::ggml_reshape_4d(ctx, p, head, heads, 2 * keys - 1, 1), 0, 2, 1, 3),
     );
+    // After the shift, query i's column j is the relative position (keys - time + i) - j.
     let mut relative = rel_shift(ctx, sys::ggml_mul_mat(ctx, p, qv));
     relative = sys::ggml_view_4d(
         ctx,
         relative,
-        time,
+        keys,
         time,
         heads,
         batch,
@@ -173,6 +200,39 @@ pub(crate) unsafe fn conv_module(
     kernel: i64,
     promote_pointwise: bool,
 ) -> Tensor {
+    conv_module_with(
+        ctx,
+        x,
+        std::ptr::null_mut(),
+        pw1_w,
+        dw_w,
+        norm_w,
+        norm_b,
+        pw2_w,
+        d_model,
+        kernel,
+        promote_pointwise,
+    )
+    .0
+}
+
+/// The convolution module with its causal left context: `left` is the gated input of the
+/// `kernel - 1` frames before `x`, `[kernel - 1, d_model, batch]` (null: zeros, the start).
+/// Also returns the padded gated input, whose last `kernel - 1` frames are the next `left`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) unsafe fn conv_module_with(
+    ctx: Context,
+    x: Tensor,
+    left: Tensor,
+    pw1_w: Tensor,
+    dw_w: Tensor,
+    norm_w: Tensor,
+    norm_b: Tensor,
+    pw2_w: Tensor,
+    d_model: i64,
+    kernel: i64,
+    promote_pointwise: bool,
+) -> (Tensor, Tensor) {
     let time = (*x).ne[1];
     let batch = (*x).ne[2];
     let pw1_w = if promote_pointwise {
@@ -208,8 +268,13 @@ pub(crate) unsafe fn conv_module(
     y = sys::ggml_mul(ctx, gate, sigmoid);
     y = sys::ggml_cont(ctx, sys::ggml_permute(ctx, y, 1, 0, 2, 3));
     let pad = kernel - 1;
-    let zero = sys::ggml_fill(ctx, sys::ggml_new_tensor_4d(ctx, (*y).type_, pad, d_model, batch, 1), 0.0);
-    y = sys::ggml_concat(ctx, zero, y, 0);
+    let left = if left.is_null() {
+        sys::ggml_fill(ctx, sys::ggml_new_tensor_4d(ctx, (*y).type_, pad, d_model, batch, 1), 0.0)
+    } else {
+        left
+    };
+    y = sys::ggml_concat(ctx, left, y, 0);
+    let padded = y;
     let kernel4 = sys::ggml_reshape_4d(ctx, dw_w, kernel, 1, 1, d_model);
     let data4 = sys::ggml_reshape_4d(ctx, y, (*y).ne[0], 1, d_model, batch);
     y = conv_2d_depthwise(ctx, kernel4, data4, 1, 1, 0, 0);
@@ -217,5 +282,8 @@ pub(crate) unsafe fn conv_module(
     y = sys::ggml_cont(ctx, sys::ggml_permute(ctx, y, 1, 0, 2, 3));
     y = layer_norm(ctx, y, norm_w, norm_b);
     y = sys::ggml_silu(ctx, y);
-    sys::ggml_mul_mat(ctx, sys::ggml_reshape_2d(ctx, pw2_w, d_model, d_model), y)
+    (
+        sys::ggml_mul_mat(ctx, sys::ggml_reshape_2d(ctx, pw2_w, d_model, d_model), y),
+        padded,
+    )
 }

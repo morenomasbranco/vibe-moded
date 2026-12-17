@@ -60,6 +60,14 @@ jobs:
               with:
                   version: v1.6.0
 
+            - name: Use the newest Xcode (the speech helper needs the macOS 26 SDK)
+              if: runner.os == 'macOS'
+              shell: bash
+              run: |
+                  xcode=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
+                  if [ -n "$xcode" ]; then sudo xcode-select -s "$xcode"; fi
+                  xcrun --sdk macosx --show-sdk-version
+
             - name: Fetch the sidecars
               run: chore setup
 
