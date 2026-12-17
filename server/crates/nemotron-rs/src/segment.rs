@@ -32,7 +32,7 @@ fn split_with(tokens: Vec<Token>, decode: impl Fn(&[Token]) -> String) -> Vec<Tr
     segments
 }
 
-fn ends_sentence(text: &str) -> bool {
+pub(crate) fn ends_sentence(text: &str) -> bool {
     matches!(text.trim_end().chars().last(), Some('.' | '?' | '!' | '。' | '？' | '！'))
 }
 

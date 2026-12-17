@@ -72,6 +72,14 @@ jobs:
               if: runner.os == 'Linux'
               run: chore linux-deps
 
+            - name: Use the newest Xcode (the speech helper needs the macOS 26 SDK)
+              if: runner.os == 'macOS'
+              shell: bash
+              run: |
+                  xcode=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
+                  if [ -n "$xcode" ]; then sudo xcode-select -s "$xcode"; fi
+                  xcrun --sdk macosx --show-sdk-version
+
             - name: Fetch the sidecars for ${{ matrix.target_triple }}
               run: chore setup ${{ matrix.target_triple }}
 

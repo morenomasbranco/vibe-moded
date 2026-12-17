@@ -4,6 +4,7 @@
 import { emitMockEvent } from '../event-bus'
 import type { CommandHandlerMap } from '../types'
 import { recorderHandlers } from './recorder'
+import { mockPlatform } from '../state'
 
 export const MOCK_LIVE_LINES: [string, string][] = [
 	['Good morning everyone, thanks for joining the call.', 'Bom dia a todos, obrigado por participarem na chamada.'],
@@ -28,6 +29,8 @@ let lastSession: string | null = null
 function tick() {
 	const state = recorderHandlers.recording_state({}) as { state: string; sessionId?: string }
 	if (!enabled || state.state !== 'recording' || !state.sessionId) return
+	// Added: a streamed session gets words, not pieces.
+	if (state.sessionId === streamSession) return
 	if (state.sessionId !== lastSession) {
 		lastSession = state.sessionId
 		index = 0
@@ -42,7 +45,66 @@ function tick() {
 	index += 1
 }
 
+// Added: the continuous engines. Words of the mock meeting arrive one by one as `volatile`, each
+// line closes as a `final`, and Stop flushes the line in progress and says `done`.
+const WORD_MS = 280
+let streamSession: string | null = null
+let streamTimer: number | null = null
+
+function emitStream(sessionId: string, event: Record<string, unknown>) {
+	emitMockEvent('live_stream', { sessionId, ...event })
+}
+
+function runStream(sessionId: string, engine: string, locale: string | null) {
+	if (streamTimer !== null) window.clearInterval(streamTimer)
+	streamSession = sessionId
+	emitStream(sessionId, { kind: 'ready', engine, locale })
+	let line = 0
+	let word = 0
+	let lineStart = 0
+	let elapsed = 0
+	const flush = (words: string[]) => {
+		if (word > 0) emitStream(sessionId, { kind: 'final', offsetMs: lineStart, endMs: elapsed, text: words.slice(0, word).join(' ') })
+	}
+	streamTimer = window.setInterval(() => {
+		const state = recorderHandlers.recording_state({}) as { state: string; sessionId?: string }
+		const words = MOCK_LIVE_LINES[line % MOCK_LIVE_LINES.length][0].split(' ')
+		if (state.state !== 'recording' || state.sessionId !== sessionId || streamSession !== sessionId) {
+			flush(words)
+			emitStream(sessionId, { kind: 'done' })
+			window.clearInterval(streamTimer!)
+			streamTimer = null
+			if (streamSession === sessionId) streamSession = null
+			return
+		}
+		elapsed += WORD_MS
+		word += 1
+		if (word >= words.length) {
+			emitStream(sessionId, { kind: 'final', offsetMs: lineStart, endMs: elapsed, text: words.join(' ') })
+			line += 1
+			word = 0
+			lineStart = elapsed + 400
+			elapsed = lineStart
+			return
+		}
+		emitStream(sessionId, { kind: 'volatile', offsetMs: lineStart, text: words.slice(0, word).join(' ') })
+	}, WORD_MS)
+}
+
 export const livePreviewHandlers: CommandHandlerMap = {
+	live_stream_apple_check: (args) => {
+		const locale = String(args?.locale ?? 'en-US')
+		const available = mockPlatform === 'macos'
+		return { available, locale: available ? locale : null, installed: available, reason: available ? null : 'not macOS' }
+	},
+	live_stream_start: (args) => {
+		const sessionId = String(args?.sessionId ?? '')
+		const engine = String(args?.engine ?? 'apple')
+		runStream(sessionId, engine, engine === 'apple' ? String(args?.language ?? '') : null)
+	},
+	live_stream_stop: (args) => {
+		if (streamSession === String(args?.sessionId ?? '')) streamSession = null
+	},
 	set_live_preview: (args) => {
 		enabled = Boolean(args?.enabled)
 		if (timer === null) timer = window.setInterval(tick, PIECE_MS)

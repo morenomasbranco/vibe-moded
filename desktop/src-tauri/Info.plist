@@ -6,6 +6,8 @@
     <string>This app requires microphone access to record audio.</string>
     <key>NSAudioCaptureUsageDescription</key>
     <string>This app requires system audio access to record your device's audio output.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>This app uses Apple's on-device speech recognition for the live transcript while recording. / A app usa o reconhecimento de voz da Apple, no próprio Mac, para a transcrição em tempo real.</string>
     <key>NSSystemExtensionUsageDescription</key>
     <string>This app requires system extension access to capture audio output.</string>
 </dict>

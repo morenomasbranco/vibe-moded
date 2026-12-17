@@ -66,6 +66,8 @@ task setup target=$TRIPLE {
 
     # Before the early returns below: a tree set up before the plugin existed still needs it.
     if $1 contains linux { gst-plugin $1 }
+    # The same for the speech helper, built from source on every setup (one Swift file).
+    if $1 contains apple-darwin { speech-helper $1 }
 
     mkdir $bin
     # Linux ships the server alone; every other target gets ffmpeg beside it, so
@@ -109,6 +111,23 @@ task setup target=$TRIPLE {
         chmod 755 $bin/ffmpeg-$1
     }
     echo "installed vibe-server-$1 and ffmpeg-$1"
+}
+
+# Build the macOS speech helper sidecar, Apple's on-device transcriber for the live transcript:
+# speech-helper <triple>. Needs Xcode 26 (the macOS 26 SDK) for the engine; with an older SDK
+# the helper still builds and tells the app the engine is unavailable. Runs from macOS 13 up.
+task speech-helper target=$TRIPLE {
+    if $1 == aarch64-apple-darwin {
+        swift_target=arm64-apple-macos13.0
+    } else if $1 == x86_64-apple-darwin {
+        swift_target=x86_64-apple-macos13.0
+    } else {
+        fail "the speech helper is for macOS only, not $1"
+    }
+    mkdir $bin
+    xcrun swiftc -O -parse-as-library -target $swift_target desktop/src-tauri/speech-helper/main.swift -o $bin/zz-speech-$1
+    chmod 755 $bin/zz-speech-$1
+    echo "built zz-speech-$1"
 }
 
 # Fetch Tauri's GStreamer plugin for asset:// playback into the Linux packages: gst-plugin <triple>.

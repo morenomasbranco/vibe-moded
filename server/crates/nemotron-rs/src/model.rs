@@ -179,6 +179,11 @@ impl Model {
         Ok(model)
     }
 
+    /// The GPU backend the encoder runs on, if any.
+    pub(crate) fn device_backend(&self) -> Option<sys::ggml_backend_t> {
+        self.device.as_ref().map(|device| device.backend)
+    }
+
     /// Whether the encoder runs on a GPU backend.
     pub fn on_gpu(&self) -> bool {
         self.device.is_some()

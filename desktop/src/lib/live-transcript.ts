@@ -12,6 +12,7 @@ import { withoutUnsupportedOptions } from './model'
 import type { RecordingController } from './recording-controller'
 import type { Segment } from './transcript'
 import { detectSentenceLanguage, translateOffline } from './offline-translation'
+import { chooseDeps, chooseStreamEngine, startStream, stopStream, streamModel, type LiveEngine, type StreamEvent, type StreamPreference } from './live-stream'
 import {
 	engineOf,
 	translateText,
@@ -56,6 +57,12 @@ export interface LiveTranscriptSnapshot {
 	transcribing: boolean
 	/** Why the preview cannot work (no model, engine failure), shown once in the panel. */
 	error: string | null
+	/** Added: the engine listening continuously, or null while pieces are cut and transcribed. */
+	engine: LiveEngine | null
+	/** Added: Apple's engine is fetching its language files before it can listen. */
+	installing: boolean
+	/** Added: no continuous engine here, but the Nemotron model could be downloaded for one. */
+	offerStreamModel: boolean
 }
 
 interface PiecePayload {
@@ -66,7 +73,19 @@ interface PiecePayload {
 	durationMs: number
 }
 
-const EMPTY: LiveTranscriptSnapshot = { sessionId: null, pieces: [], draft: null, transcribing: false, error: null }
+const EMPTY: LiveTranscriptSnapshot = {
+	sessionId: null,
+	pieces: [],
+	draft: null,
+	transcribing: false,
+	error: null,
+	engine: null,
+	installing: false,
+	offerStreamModel: false,
+}
+
+/** Added: how long after Stop a stream may still flush its last sentences before it is let go. */
+const STREAM_FLUSH_MS = 20_000
 
 let snapshot: LiveTranscriptSnapshot = EMPTY
 const listeners = new Set<() => void>()
@@ -131,7 +150,7 @@ function piecesText(segments: Segment[]) {
 /** Whisper's usual inventions for silence or noise, never worth showing on their own. */
 const HALLUCINATIONS = /^(\[.*\]|\(.*\)|thank you\.?|thanks for watching!?|obrigad[oa]\.?|you|\.+|…)$/i
 
-interface Deps {
+export interface Deps {
 	preference: () => Preference
 	settings: () => LiveTranscriptSettings
 	translation: () => TranslationSettings
@@ -156,6 +175,11 @@ async function translateLivePiece(text: string, language: string, sessionId: str
 }
 
 /** Runs the pieces of the current session one at a time, then their translations one at a time. */
+/** Exported for tests as `createLiveRunner`. */
+export function createLiveRunner(deps: Deps) {
+	return createRunner(deps)
+}
+
 function createRunner(deps: Deps) {
 	let queue: PiecePayload[] = []
 	let running = false
@@ -165,6 +189,12 @@ function createRunner(deps: Deps) {
 	let fallingBehind = false
 	let guard = createLanguageGuard([])
 	let recording = false
+	/** Added: the session whose audio goes to a continuous engine instead of being cut into pieces. */
+	let streaming: string | null = null
+	let streamHadText = false
+	let flushTimer: number | null = null
+	let volatileTranslating = false
+	let volatilePending: { sessionId: string; index: number; text: string } | null = null
 
 	/** Added: pieces are short so the text follows the speaker; while two or more wait for the
 	 * engine they get longer, until it catches up. */
@@ -295,12 +325,13 @@ function createRunner(deps: Deps) {
 	/** Added: with nothing waiting, ask the recorder for the words being spoken right now. */
 	function requestDraft() {
 		if (!recording || running || queue.length > 0 || !snapshot.sessionId || !deps.settings().enabled) return
+		if (streaming === snapshot.sessionId) return
 		void invoke('request_live_draft').catch(() => {})
 	}
 
 	/** Added: transcribe a draft, unless a real piece came first; pieces always go first. */
 	async function runDraft(draft: PiecePayload) {
-		if (running || queue.length > 0 || snapshot.sessionId !== draft.sessionId) {
+		if (running || queue.length > 0 || snapshot.sessionId !== draft.sessionId || streaming === draft.sessionId) {
 			void invoke('remove_live_piece', { path: draft.path }).catch(() => {})
 			return
 		}
@@ -312,7 +343,7 @@ function createRunner(deps: Deps) {
 			const lang = 'lang' in draftOptions && draftOptions.lang === 'auto' && heard ? heard : draftOptions.lang
 			const text = piecesText(await invoke<Segment[]>('transcribe_live_preview', { options: { ...draftOptions, lang } }))
 			const done = snapshot.pieces.some((piece) => piece.index >= draft.index && piece.text !== null)
-			if (snapshot.sessionId !== draft.sessionId || done) return
+			if (snapshot.sessionId !== draft.sessionId || done || streaming === draft.sessionId) return
 			if (!text || HALLUCINATIONS.test(text)) {
 				update({ draft: null })
 				return
@@ -341,6 +372,133 @@ function createRunner(deps: Deps) {
 			.catch(() => {})
 	}
 
+	function streamPreference(): StreamPreference {
+		const preference = deps.preference()
+		return {
+			lang: preference.modelOptions.lang,
+			displayLanguage: preference.displayLanguage,
+			gpuDevice: preference.gpuDevice,
+			noGpu: preference.noGpu,
+			unloadTimeoutMinutes: preference.unloadTimeoutMinutes,
+		}
+	}
+
+	/** Added: hand the recording to Apple's engine or Nemotron when one is there; pieces otherwise. */
+	async function startStreaming(sessionId: string) {
+		const preference = streamPreference()
+		const choice = await chooseStreamEngine(preference, chooseDeps())
+		if (snapshot.sessionId !== sessionId || !recording) return
+		if (!choice) {
+			if (streamModel()) update({ offerStreamModel: true })
+			return
+		}
+		streaming = sessionId
+		streamHadText = false
+		try {
+			await startStream(sessionId, choice, preference)
+			if (snapshot.sessionId === sessionId && streaming === sessionId) update({ engine: choice.engine, draft: null })
+		} catch (error) {
+			console.warn('[live] the continuous engine did not start; cutting pieces instead:', error)
+			if (streaming === sessionId) streaming = null
+			if (snapshot.sessionId === sessionId) update({ engine: null, installing: false })
+			requestDraft()
+		}
+	}
+
+	/** Added: back to pieces for this session, when the stream failed before it said anything. */
+	function fallBackToPieces(sessionId: string) {
+		streaming = null
+		void stopStream(sessionId)
+		update({ engine: null, installing: false, draft: null })
+		requestDraft()
+	}
+
+	function nextIndex() {
+		return snapshot.pieces.reduce((last, piece) => Math.max(last, piece.index + 1), 0)
+	}
+
+	/** Added: offline translation of the words being spoken, one at a time, always the newest. */
+	function translateVolatile(sessionId: string, index: number, text: string) {
+		const settings = deps.translation()
+		if (!settings.auto || !settings.live || !settings.targetLanguage.trim() || engineOf(settings) !== 'offline') return
+		if (volatileTranslating) {
+			volatilePending = { sessionId, index, text }
+			return
+		}
+		volatileTranslating = true
+		void translateLivePiece(text, settings.targetLanguage, sessionId)
+			.then((translation) => {
+				const draft = snapshot.draft
+				if (snapshot.sessionId === sessionId && draft?.index === index) {
+					update({ draft: { ...draft, translation } })
+				}
+			})
+			.catch(() => {})
+			.finally(() => {
+				volatileTranslating = false
+				const pending = volatilePending
+				volatilePending = null
+				if (pending && snapshot.draft?.text === pending.text) translateVolatile(pending.sessionId, pending.index, pending.text)
+			})
+	}
+
+	function finishStream(sessionId: string) {
+		if (streaming !== sessionId) return
+		streaming = null
+		if (flushTimer !== null) window.clearTimeout(flushTimer)
+		flushTimer = null
+		if (snapshot.sessionId === sessionId) update({ draft: null, installing: false })
+	}
+
+	/** Added: one `live_stream` event of the running (or just stopped) recording. */
+	function onStream(event: StreamEvent) {
+		const sessionId = event.sessionId
+		if (snapshot.sessionId !== sessionId || streaming !== sessionId) return
+		switch (event.kind) {
+			case 'ready':
+				update({ engine: event.engine, installing: false })
+				return
+			case 'installing':
+				update({ installing: true })
+				return
+			case 'volatile': {
+				const text = event.text.trim()
+				if (!text || HALLUCINATIONS.test(text)) {
+					if (snapshot.draft) update({ draft: null })
+					return
+				}
+				const index = nextIndex()
+				const previous = snapshot.draft?.index === index ? snapshot.draft.translation : undefined
+				update({ installing: false, draft: { index, offsetMs: event.offsetMs, text, translation: previous } })
+				translateVolatile(sessionId, index, text)
+				return
+			}
+			case 'final': {
+				const text = event.text.trim()
+				if (!text || HALLUCINATIONS.test(text)) return
+				const index = nextIndex()
+				streamHadText = true
+				const draft = snapshot.draft && snapshot.draft.offsetMs < event.endMs ? null : snapshot.draft
+				update({
+					installing: false,
+					error: null,
+					draft,
+					pieces: [...snapshot.pieces, { index, offsetMs: event.offsetMs, text }],
+				})
+				translate(sessionId, index, text)
+				return
+			}
+			case 'error':
+				console.error('live stream failed:', event.code, event.message)
+				if (!streamHadText && recording) fallBackToPieces(sessionId)
+				else update({ error: event.message, installing: false })
+				return
+			case 'done':
+				finishStream(sessionId)
+				return
+		}
+	}
+
 	return {
 		/** A new recording: start over. */
 		begin(sessionId: string) {
@@ -350,9 +508,11 @@ function createRunner(deps: Deps) {
 			setFallingBehind(false)
 			const preference = deps.preference()
 			guard = createLanguageGuard([preference.modelOptions.lang, 'en', deps.translation().targetLanguage])
+			if (streaming) finishStream(streaming)
 			update({ ...EMPTY, sessionId })
 			recording = true
 			window.setTimeout(requestDraft, 1_000)
+			if (deps.settings().engine !== 'classic') void startStreaming(sessionId)
 		},
 		/** The recording stopped: what was not transcribed yet is dropped, the text stays on screen. */
 		end(sessionId: string) {
@@ -364,11 +524,19 @@ function createRunner(deps: Deps) {
 				update({ pieces: snapshot.pieces.filter((piece) => !indexes.has(piece.index)) })
 			}
 			void invoke('discard_live_preview', { sessionId }).catch(() => {})
+			// Added: a stream flushes its last sentences after Stop and says `done`; never wait forever.
+			if (streaming === sessionId) flushTimer = window.setTimeout(() => finishStream(sessionId), STREAM_FLUSH_MS)
 		},
+		stream: onStream,
 		draft(payload: PiecePayload) {
 			void runDraft(payload)
 		},
 		add(piece: PiecePayload) {
+			// Added: a streamed session needs no pieces; one cut just before the switch is let go.
+			if (streaming === piece.sessionId) {
+				void invoke('remove_live_piece', { path: piece.path }).catch(() => {})
+				return
+			}
 			if (!deps.settings().enabled || snapshot.sessionId !== piece.sessionId) {
 				void invoke('discard_live_preview', { sessionId: piece.sessionId }).catch(() => {})
 				return
@@ -426,10 +594,12 @@ export function useLiveTranscriptService(controller: RecordingController, prefer
 			if (event.payload.sessionId === current) runner.draft(event.payload)
 			else void invoke('remove_live_piece', { path: event.payload.path }).catch(() => {})
 		})
+		const unlistenStream = listen<StreamEvent>('live_stream', (event) => runner.stream(event.payload))
 		return () => {
 			unsubscribe()
 			void unlisten.then((stop) => stop())
 			void unlistenDraft.then((stop) => stop())
+			void unlistenStream.then((stop) => stop())
 		}
 	}, [controller])
 }

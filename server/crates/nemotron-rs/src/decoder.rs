@@ -122,63 +122,123 @@ impl StepGraph {
     }
 }
 
-impl Model {
-    pub fn decode(&self, encoded: &[f32], frames: usize) -> Result<Vec<Token>> {
-        let dimension = self.info().encoder_dimension as usize;
+/// What the RNN-T predictor remembers between calls: the LSTM state and the
+/// embedding of the last emitted token. A stream carries it from one chunk to
+/// the next, so decoding a long input chunk by chunk gives the same tokens as
+/// decoding it at once.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DecoderState {
+    h: Vec<Vec<f32>>,
+    c: Vec<Vec<f32>>,
+    embedding: Vec<f32>,
+}
+
+impl DecoderState {
+    pub fn new(model: &Model) -> Self {
+        let hidden = model.info().predictor_hidden as usize;
+        let layers = model.info().predictor_layers as usize;
+        Self {
+            h: vec![vec![0.0; hidden]; layers],
+            c: vec![vec![0.0; hidden]; layers],
+            embedding: vec![0.0; hidden],
+        }
+    }
+}
+
+/// The greedy RNN-T decoder's graphs and CPU runtime, built once and reused for
+/// every call. They point into the model's weights, so a `Decoder` must not
+/// outlive the `Model` it was built for.
+pub(crate) struct Decoder {
+    runtime: CpuRuntime,
+    step: StepGraph,
+    embedding: EmbeddingGraph,
+}
+
+/// Symbols the decoder may emit on one frame before it is forced to move on.
+const MAX_SYMBOLS_PER_FRAME: usize = 10;
+
+impl Decoder {
+    pub(crate) fn new(model: &Model) -> Result<Self> {
+        unsafe {
+            Ok(Self {
+                runtime: CpuRuntime::new()?,
+                step: StepGraph::new(model)?,
+                embedding: EmbeddingGraph::new(model)?,
+            })
+        }
+    }
+
+    /// Decode `frames` encoder frames starting from `state`, which is left as it
+    /// stands after the last frame. Token frames are offset by `frame_offset`.
+    pub(crate) fn decode(
+        &mut self,
+        model: &Model,
+        state: &mut DecoderState,
+        encoded: &[f32],
+        frames: usize,
+        frame_offset: usize,
+    ) -> Result<Vec<Token>> {
+        let dimension = model.info().encoder_dimension as usize;
         if encoded.len() != frames * dimension {
             return Err(Error::Ggml("encoder output shape"));
         }
+        let hidden = model.info().predictor_hidden as usize;
+        let layers = model.info().predictor_layers as usize;
+        let blank = model.tokenizer().blank_id();
+        let mut logits = vec![0.0f32; model.info().vocabulary_size as usize];
+        let mut output = Vec::new();
+        let mut frame = 0;
+        let mut symbols = 0;
+        let mut iterations = 0;
+        let limit = frames * 16 + 1024;
         unsafe {
-            let runtime = CpuRuntime::new()?;
-            let mut step_graph = StepGraph::new(self)?;
-            let mut embedding_graph = EmbeddingGraph::new(self)?;
-            let hidden = self.info().predictor_hidden as usize;
-            let layers = self.info().predictor_layers as usize;
-            let mut h = vec![vec![0.0f32; hidden]; layers];
-            let mut c = vec![vec![0.0f32; hidden]; layers];
-            let mut embedding = vec![0.0f32; hidden];
-            let mut output = Vec::new();
-            let mut frame = 0;
-            let mut symbols = 0;
-            let mut iterations = 0;
-            while frame < frames && iterations < frames * 16 + 1024 {
+            while frame < frames && iterations < limit {
                 iterations += 1;
                 let enc = &encoded[frame * dimension..(frame + 1) * dimension];
-                let mut inputs = vec![(step_graph.embedding, embedding.as_slice()), (step_graph.encoder, enc)];
+                let mut inputs = vec![(self.step.embedding, state.embedding.as_slice()), (self.step.encoder, enc)];
                 for layer in 0..layers {
-                    inputs.push((step_graph.prev_h[layer], h[layer].as_slice()));
-                    inputs.push((step_graph.prev_c[layer], c[layer].as_slice()));
+                    inputs.push((self.step.prev_h[layer], state.h[layer].as_slice()));
+                    inputs.push((self.step.prev_c[layer], state.c[layer].as_slice()));
                 }
-                runtime.execute(&mut step_graph.graph, &inputs)?;
-                let mut logits = vec![0.0f32; self.info().vocabulary_size as usize];
-                sys::ggml_backend_tensor_get(step_graph.logits, logits.as_mut_ptr().cast(), 0, logits.len() * 4);
+                self.runtime.execute(&mut self.step.graph, &inputs)?;
+                sys::ggml_backend_tensor_get(self.step.logits, logits.as_mut_ptr().cast(), 0, logits.len() * 4);
                 let token = logits
                     .iter()
                     .enumerate()
                     .max_by(|a, b| a.1.total_cmp(b.1))
                     .map(|x| x.0)
-                    .unwrap();
-                if token as u32 == self.tokenizer().blank_id() {
+                    .unwrap() as u32;
+                if token == blank {
                     frame += 1;
                     symbols = 0;
                 } else {
                     for layer in 0..layers {
-                        sys::ggml_backend_tensor_get(step_graph.next_h[layer], h[layer].as_mut_ptr().cast(), 0, hidden * 4);
-                        sys::ggml_backend_tensor_get(step_graph.next_c[layer], c[layer].as_mut_ptr().cast(), 0, hidden * 4);
+                        sys::ggml_backend_tensor_get(self.step.next_h[layer], state.h[layer].as_mut_ptr().cast(), 0, hidden * 4);
+                        sys::ggml_backend_tensor_get(self.step.next_c[layer], state.c[layer].as_mut_ptr().cast(), 0, hidden * 4);
                     }
-                    output.push(Token { id: token as u32, frame });
-                    embedding = embedding_graph.lookup(&runtime, token as u32, hidden)?;
+                    output.push(Token {
+                        id: token,
+                        frame: frame + frame_offset,
+                    });
+                    state.embedding = self.embedding.lookup(&self.runtime, token, hidden)?;
                     symbols += 1;
-                    if symbols >= 10 {
+                    if symbols >= MAX_SYMBOLS_PER_FRAME {
                         frame += 1;
                         symbols = 0;
                     }
                 }
             }
-            if iterations >= frames * 16 + 1024 {
-                return Err(Error::Ggml("RNN-T iteration limit"));
-            }
-            Ok(output)
         }
+        if iterations >= limit {
+            return Err(Error::Ggml("RNN-T iteration limit"));
+        }
+        Ok(output)
+    }
+}
+
+impl Model {
+    pub fn decode(&self, encoded: &[f32], frames: usize) -> Result<Vec<Token>> {
+        let mut state = DecoderState::new(self);
+        Decoder::new(self)?.decode(self, &mut state, encoded, frames, 0)
     }
 }

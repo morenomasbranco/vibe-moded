@@ -277,6 +277,22 @@ impl Tap {
         })
     }
 
+    /// Added: stream mode. Every sample older than the settle margin (or all of them, at the
+    /// end) leaves the Tap in order, with the timeline position of the first one.
+    pub fn drain(&mut self, all: bool) -> Option<Piece> {
+        let keep = if all { 0 } else { seconds(SETTLE_SECONDS) };
+        let at = self.mixed.len().checked_sub(keep).filter(|at| *at > 0)?;
+        let rest = self.mixed.split_off(at);
+        let samples = std::mem::replace(&mut self.mixed, rest);
+        let piece = Piece {
+            index: self.next_index,
+            offset_frames: self.base,
+            samples: samples.into_iter().map(|sample| sample.clamp(-1.0, 1.0)).collect(),
+        };
+        self.base += at as u64;
+        Some(piece)
+    }
+
     /// A piece, if one is ready to be cut.
     pub fn poll(&mut self) -> Option<Piece> {
         let at = cut_point(&self.mixed, pace())?;
@@ -360,7 +376,9 @@ impl Publisher {
         let app = self.app.clone();
         let session_id = self.session_id.clone();
         std::thread::spawn(move || {
-            let path = preview_root().join(&session_id).join(format!("{prefix}{:05}.wav", piece.index));
+            let path = preview_root()
+                .join(&session_id)
+                .join(format!("{prefix}{:05}.wav", piece.index));
             if let Err(error) = write_wav(&path, &piece.samples) {
                 tracing::warn!("live preview: could not write {}: {error}", path.display());
                 return;
@@ -381,6 +399,9 @@ impl Publisher {
 pub struct LivePreview {
     tap: Tap,
     publisher: Publisher,
+    /// Added: the continuous stream this session's audio goes to instead of pieces, once one
+    /// was started for it (`live_stream_start`).
+    stream: Option<super::live_stream::Sink>,
 }
 
 impl LivePreview {
@@ -395,23 +416,66 @@ impl LivePreview {
             std::cell::RefCell::new(Self {
                 tap: Tap::new(formats),
                 publisher: Publisher::new(app, session_id),
+                stream: None,
             })
         })
     }
 }
 
+fn frames_to_ms(frames: u64) -> u64 {
+    frames * 1000 / u64::from(PREVIEW_RATE)
+}
+
+impl LivePreview {
+    /// Added: the stream started for this session, picked up on the first tick after its start.
+    fn stream(&mut self, session_id: &str) -> Option<&super::live_stream::Sink> {
+        if self.stream.as_ref().is_some_and(|sink| !sink.is_current(session_id)) {
+            self.stream = None;
+        }
+        if self.stream.is_none() {
+            self.stream = super::live_stream::sink(session_id);
+        }
+        self.stream.as_ref()
+    }
+
+    /// Added: hand the stream what is ready; a stream that is gone gives the pieces back.
+    fn feed_stream(&mut self, session_id: &str, all: bool) -> bool {
+        if self.stream(session_id).is_none() {
+            return false;
+        }
+        if let Some(piece) = self.tap.drain(all) {
+            let sink = self.stream.as_ref().expect("checked above");
+            if !sink.audio(frames_to_ms(piece.offset_frames), piece.samples) {
+                self.stream = None;
+            }
+        }
+        true
+    }
+}
+
 impl super::Session {
-    /// A chunk the writer is about to write, before Stop.
-    pub(super) fn preview_chunk(&self, message: &super::capture::Msg) {
+    /// A chunk the writer is about to write: before Stop, and, for a stream, the tail captured
+    /// before Stop too (`stop_ns`), so the last words are heard.
+    pub(super) fn preview_chunk(&self, message: &super::capture::Msg, stop_ns: Option<u64>) {
         if let (Some(preview), super::capture::Msg::Chunk { source, at_ns, data, .. }) = (&self.preview, message) {
-            preview.borrow_mut().tap.push(*source, *at_ns, data, enabled());
+            let mut preview = preview.borrow_mut();
+            let streaming = preview.stream.is_some();
+            if stop_ns.is_some_and(|stop_ns| !streaming || *at_ns > stop_ns) {
+                return;
+            }
+            // A running stream keeps its audio even if the piece preview is switched off.
+            let enabled = enabled() || streaming;
+            preview.tap.push(*source, *at_ns, data, enabled);
         }
     }
 
-    /// Hand over every piece that is ready.
+    /// Hand over every piece that is ready, or, while a stream runs, every sample.
     pub(super) fn preview_poll(&self) {
         if let Some(preview) = &self.preview {
             let mut preview = preview.borrow_mut();
+            if preview.feed_stream(&self.info.id, false) {
+                return;
+            }
             while let Some(piece) = preview.tap.poll() {
                 preview.publisher.publish(piece);
             }
@@ -422,6 +486,15 @@ impl super::Session {
                 }
             }
         }
+    }
+
+    /// Added: the recording stopped. A stream gets the rest of the audio and is finished; one
+    /// started but never fed is finished too.
+    pub(super) fn preview_finish(&self) {
+        if let Some(preview) = &self.preview {
+            preview.borrow_mut().feed_stream(&self.info.id, true);
+        }
+        super::live_stream::end(&self.info.id);
     }
 }
 
@@ -522,7 +595,11 @@ mod tests {
         assert_eq!(cut_point(&audio, RELAXED), None, "too short for the relaxed pace");
         let speech = tone(16_000, 1, 7.0, 0.3);
         assert!(cut_point(&speech, QUICK).is_some());
-        assert_eq!(cut_point(&speech, RELAXED), None, "continuous speech waits for the relaxed maximum");
+        assert_eq!(
+            cut_point(&speech, RELAXED),
+            None,
+            "continuous speech waits for the relaxed maximum"
+        );
     }
 
     #[test]
@@ -566,6 +643,45 @@ mod tests {
         tap.push(0, 10_000_000_000, &bytes(&[0.25; 1_000]), true);
         assert_eq!(tap.base, 160_000, "later pieces keep their place in the recording");
         assert_eq!(tap.mixed.len(), 1_000);
+    }
+
+    #[test]
+    fn a_stream_takes_everything_but_the_settle_margin_in_order() {
+        let mut tap = Tap::new(&[format(16_000, 1)]);
+        tap.push(0, 0, &bytes(&[0.25; 8_000]), true);
+        let first = tap.drain(false).expect("audio older than the margin");
+        assert_eq!(first.offset_frames, 0);
+        assert_eq!(first.samples.len(), 8_000 - seconds(SETTLE_SECONDS));
+        assert_eq!(tap.mixed.len(), seconds(SETTLE_SECONDS));
+        tap.push(0, 500_000_000, &bytes(&[0.5; 1_000]), true);
+        let second = tap.drain(false).expect("the next run");
+        assert_eq!(second.offset_frames, first.samples.len() as u64, "no gap, no overlap");
+        assert_eq!(second.samples.len(), 1_000);
+        let last = tap.drain(true).expect("the margin, at the end");
+        assert_eq!(last.offset_frames, 8_000 + 1_000 - seconds(SETTLE_SECONDS) as u64);
+        assert_eq!(tap.drain(true), None, "nothing left");
+        assert_eq!(tap.poll(), None);
+    }
+
+    #[test]
+    fn a_stream_waits_while_only_the_margin_is_there() {
+        let mut tap = Tap::new(&[format(16_000, 1)]);
+        tap.push(0, 0, &bytes(&[0.25; 100]), true);
+        assert_eq!(tap.drain(false), None);
+        assert_eq!(tap.drain(true).map(|piece| piece.samples.len()), Some(100));
+    }
+
+    #[test]
+    fn a_stream_starts_where_the_uncut_audio_starts() {
+        let mut tap = Tap::new(&[format(16_000, 1)]);
+        let mut audio = tone(16_000, 1, 3.5, 0.3);
+        audio.extend(vec![0.0; 8_000]);
+        audio.extend(tone(16_000, 1, 1.5, 0.3));
+        tap.push(0, 0, &bytes(&audio), true);
+        let piece = tap.poll().expect("a piece cut before the stream");
+        let streamed = tap.drain(true).expect("the rest");
+        assert_eq!(streamed.offset_frames, piece.samples.len() as u64);
+        assert_eq!(frames_to_ms(16_000), 1_000);
     }
 
     #[test]
