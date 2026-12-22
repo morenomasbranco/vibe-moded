@@ -5,6 +5,7 @@ import { writeChronicle } from './chronicle/write'
 import { champions } from './fixtures/champions'
 import { guimaraes } from './fixtures/guimaraes'
 import { liga } from './fixtures/liga'
+import { misheard } from './fixtures/misheard'
 import { type Commentary, inShort } from './fixtures/narration'
 import { radio } from './fixtures/radio'
 import { selecao } from './fixtures/selecao'
@@ -127,6 +128,11 @@ describe('whole commentaries', () => {
 				.events.filter((event) => TOLD.has(event.kind))
 				.map(inShort),
 		).toEqual(expected)
+	})
+
+	it('asks for confirmation when half of the words were lost', () => {
+		const goals = analysed(misheard).events.filter((event) => /[gG]oal/.test(event.kind))
+		expect(goals.map(inShort)).toEqual(["23' goal home 1-0 ?", "68' goal away penalty 1-1 ?"])
 	})
 
 	it('hears the same match line by line as all at once', () => {

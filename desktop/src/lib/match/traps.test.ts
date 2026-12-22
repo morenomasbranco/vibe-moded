@@ -206,3 +206,25 @@ describe('the word assistência', () => {
 		expect(events('Golo de Pavlidis!', 'Assistência de Schjelderup.')).toEqual(['goal home Pavlidis (Schjelderup) 1-0'])
 	})
 })
+
+describe('a flag after a goal', () => {
+	it('takes it back at once', () => {
+		expect(events('Golo do Sporting! Trincão!', 'Atenção, fora de jogo de Trincão.')[0]).toMatch(/^disallowedGoal away Trincão/)
+	})
+
+	it('is for another move once the new score was said', () => {
+		const told = events('Golo do Benfica! Pavlidis!', 'Um a zero para o Benfica.', '[10:40] Fora de jogo de Trincão.')
+		expect(told).toEqual(['goal home Pavlidis 1-0', 'offside away Trincão'])
+	})
+})
+
+describe('who scored', () => {
+	it.each([
+		['Trincão passa por Dahl, passa por Otamendi, remata, golo! Golo do Sporting!', 'goal away Trincão 0-1'],
+		['Pavlidis! Golo! Golo do Benfica!', 'goal home Pavlidis 1-0'],
+		['Trincão abre o ativo, zero para o Benfica, um para o Sporting.', 'goal away Trincão 0-1'],
+		['Marca Pavlidis, está feito o 1x0 na Luz.', 'goal home Pavlidis 1-0'],
+	])('%s', (line, expected) => {
+		expect(events(line).filter((event) => event.startsWith('goal'))).toEqual([expected])
+	})
+})

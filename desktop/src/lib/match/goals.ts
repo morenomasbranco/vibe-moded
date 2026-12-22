@@ -69,20 +69,6 @@ export class Goals {
 		return reviewed || age <= GOAL_STORY || (age <= 200 * SECOND && at - story.draft.toldAt <= 30 * SECOND) ? story : null
 	}
 
-	/** Whose a cue is, and how that is known. */
-	side(cue: Cue, sentence: ParsedSentence): [Side | null, SideSource] {
-		const { ledger } = this
-		const team = ledger.team(sentence, cue.team)
-		if (team) return [team, 'said']
-		const against = ledger.team(sentence, cue.against)
-		if (against) return [other(against), 'said']
-		const player = ledger.person(sentence, cue.player)
-		if (player?.side) return [player.side, 'player']
-		const rival = ledger.person(sentence, cue.rival)
-		if (rival?.side) return [other(rival.side), 'player']
-		return [null, null]
-	}
-
 	// ── Goals ─────────────────────────────────────────────────────────────────
 
 	goal(cue: Cue, moment: Moment) {
@@ -90,7 +76,7 @@ export class Goals {
 		const { sentence, line, phase } = moment
 		const at = line.offsetMs
 		const { roles } = sentence
-		let [side, from] = this.side(cue, sentence)
+		let [side, from] = this.ledger.sideOf(cue, sentence)
 		const scorer = ledger.person(sentence, roles.scorer ?? roles.named, side)
 		if (!side && scorer?.side) [side, from] = [cue.ownGoal ? other(scorer.side) : scorer.side, 'player']
 		if (phase === 'shootout') {
@@ -326,7 +312,7 @@ export class Goals {
 			return
 		}
 		const story = this.open(at) ?? (this.story && at - this.story.since <= REVIEW_STORY && !this.story.restarted ? this.story : null)
-		const [side, from] = this.side(cue, moment.sentence)
+		const [side, from] = this.ledger.sideOf(cue, moment.sentence)
 		if (
 			story &&
 			story.draft.event.kind === 'goal' &&
@@ -383,6 +369,8 @@ export class Goals {
 			this.played(at)
 			return false
 		}
+		// With the new score said, a flag this late is for another move.
+		if (story?.settled && at - story.since > 15 * SECOND) return false
 		if (!story || story.restarted || story.draft.event.kind !== 'goal' || at - story.since > 45 * SECOND)
 			return story?.draft.event.kind === 'disallowedGoal' && at - story.since <= 180 * SECOND
 		this.annul(story.draft, moment, true)
@@ -460,7 +448,7 @@ export class Goals {
 		const { ledger, penalty } = this
 		const { sentence, line, phase } = moment
 		const at = line.offsetMs
-		let [side, from] = this.side({ ...cue, player: cue.other }, sentence)
+		let [side, from] = this.ledger.sideOf({ ...cue, player: cue.other }, sentence)
 		const open = this.pending(at)
 		if (open) {
 			ledger.setSide(open.draft, side, from)
@@ -523,7 +511,7 @@ export class Goals {
 		const { ledger, penalty } = this
 		const { sentence, line, phase } = moment
 		const at = line.offsetMs
-		const [side, from] = this.side(cue, sentence)
+		const [side, from] = this.ledger.sideOf(cue, sentence)
 		const outcome = moment.sentence.cues.find((one) => one.outcome)?.outcome
 		const keeper = ledger.person(sentence, sentence.roles.keeper)
 		if (phase === 'shootout') {
@@ -596,6 +584,7 @@ export class Goals {
 		const first = !this.scoreHeard
 		this.scoreHeard = true
 		const recent = story && !story.draft.dropped && story.draft.event.kind === 'goal' && at - story.since <= 150 * SECOND ? story : null
+		if (recent && readings.some((score) => score.home + score.away === total + (recent.draft.event.side ? 0 : 1))) recent.settled = true
 		const is = (score: Score, to: Score) => score.home === to.home && score.away === to.away
 		const rises = (from: Score) => (['home', 'away'] as Side[]).filter((side) => readings.some((score) => is(score, { ...from, [side]: from[side] + 1 })))
 		// A goal nobody could give to a team, until the score did.
@@ -611,10 +600,13 @@ export class Goals {
 			// The goal nobody knew whose it was.
 			const sides = rises(now)
 			const hint = sides.length === 2 ? ledger.onlyTeam(sentence) : null
-			const side = sides.length === 1 ? sides[0] : hint
+			// "Golo! … do Benfica … está feito o 1-0": the team they had just spoken of, to be confirmed.
+			const spoken = sides.length === 2 && !hint && ledger.spokenOf && ledger.spokenOf.at >= recent.since ? ledger.spokenOf.side : null
+			const side = sides.length === 1 ? sides[0] : (hint ?? spoken)
 			if (side) {
-				ledger.setSide(recent.draft, side, 'score')
+				ledger.setSide(recent.draft, side, spoken ? 'context' : 'score')
 				recent.draft.points += 3
+				this.date(recent.draft, moment)
 			}
 			return
 		}

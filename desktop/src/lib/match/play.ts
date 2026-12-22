@@ -33,7 +33,7 @@ export class Play {
 
 	/** Known by the team or the player named, or by who had the ball a moment ago. */
 	private side(cue: Cue, moment: Moment, within: number): [Side | null, SideSource] {
-		const [side, from] = this.goals.side(cue, moment.sentence)
+		const [side, from] = this.ledger.sideOf(cue, moment.sentence)
 		if (side) return [side, from]
 		const attacking = within > 0 ? this.ledger.attacking(moment.line.offsetMs, within) : null
 		return attacking ? [attacking, 'context'] : [null, null]

@@ -2,7 +2,7 @@
  * Added: the book the match is written into while its commentary is read: the events so far, whose
  * players are whose, who has the ball, and the score, with the user's corrections already in it.
  */
-import type { ParsedSentence, SpokenScore } from './cues'
+import type { Cue, ParsedSentence, SpokenScore } from './cues'
 import type { Cast, Person } from './names'
 import { nameTolerance, soundDistance } from './sound'
 import type { EventPatch, MatchEvent, MatchEventKind, MatchMinute, MatchPhase, NarrationLine, Score, Side } from './types'
@@ -37,6 +37,8 @@ export interface GoalStory {
 	draft: Draft
 	since: number
 	restarted: boolean
+	/** The score was said with it already in. */
+	settled?: boolean
 }
 
 /** A penalty, from the whistle to what became of it. */
@@ -170,6 +172,19 @@ export class Ledger {
 
 	team(sentence: ParsedSentence, mark: number | undefined): Side | null {
 		return mark === undefined ? null : (sentence.mentions[mark]?.side ?? null)
+	}
+
+	/** Whose a cue is, and how that is known. */
+	sideOf(cue: Cue, sentence: ParsedSentence): [Side | null, SideSource] {
+		const team = this.team(sentence, cue.team)
+		if (team) return [team, 'said']
+		const against = this.team(sentence, cue.against)
+		if (against) return [other(against), 'said']
+		const player = this.person(sentence, cue.player)
+		if (player?.side) return [player.side, 'player']
+		const rival = this.person(sentence, cue.rival)
+		if (rival?.side) return [other(rival.side), 'player']
+		return [null, null]
 	}
 
 	/** The one team a sentence names, when it names just one. */
