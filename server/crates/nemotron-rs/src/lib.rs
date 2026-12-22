@@ -2,18 +2,22 @@
 
 mod decoder;
 mod encoder;
+mod encoder_step;
 mod mel;
 mod model;
 mod ops;
 mod runtime;
 mod segment;
+mod stream;
 mod tokenizer;
 
-pub use decoder::Token;
+pub use decoder::{DecoderState, Token};
+pub use encoder_step::EncoderCache;
 pub use ggml_rs_sys as sys;
 pub use mel::{MelConfig, MelFeatures, MelFrontend};
 pub use model::{LongFormTranscription, Transcription};
 pub use model::{Model, ModelInfo};
+pub use stream::{span_ms, Stream, StreamOptions, StreamUpdate, CHUNK_FRAMES, CHUNK_SAMPLES, FRAME_MS, SAMPLES_PER_FRAME};
 pub use tokenizer::Tokenizer;
 
 #[derive(Debug, thiserror::Error)]

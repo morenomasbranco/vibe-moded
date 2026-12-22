@@ -839,5 +839,19 @@
 	"liveCopyOriginal": "Copy original",
 	"liveCopyTranslation": "Copy translation",
 	"translationOriginal": "Original",
-	"translationEmpty": "No translation yet. Use Translate in the toolbar, or turn on automatic translation."
+	"translationEmpty": "No translation yet. Use Translate in the toolbar, or turn on automatic translation.",
+	"liveEngineApple": "Apple",
+	"liveEngineNemotron": "Nemotron",
+	"liveInstallingApple": "Preparing Apple's speech recognition…",
+	"liveListeningStream": "Listening… the words appear as they are said.",
+	"liveStreamOffer": "For a transcript that follows the speaker word by word, download the continuous Nemotron model ({size}).",
+	"liveStreamOfferDownload": "Download",
+	"liveStreamOfferDownloading": "Downloading… {percent}%",
+	"liveStreamOfferReady": "Downloaded. The next recording listens continuously.",
+	"liveStreamOfferFailed": "The download did not finish. Try again later.",
+	"liveStreamOfferDismiss": "Dismiss",
+	"liveEngineSetting": "Live engine",
+	"liveEngineAuto": "Continuous (Apple on macOS, Nemotron elsewhere)",
+	"liveEngineClassic": "Classic (in pieces, with the chosen model)",
+	"liveEngineDescription": "A continuous engine shows each word as it is said. On macOS 26 it is Apple's own, as in Notes; elsewhere it needs the Nemotron model, which the live transcript offers to download."
 }

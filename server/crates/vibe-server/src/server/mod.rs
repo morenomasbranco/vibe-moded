@@ -1,6 +1,7 @@
 mod diarization;
 mod form;
 pub(crate) mod format;
+pub(crate) mod realtime;
 mod routes;
 mod speakers;
 mod stream;
@@ -29,6 +30,7 @@ const MAX_UPLOAD_SIZE: usize = 15 << 30;
 #[derive(Clone)]
 pub(super) struct AppState {
     inner: Arc<Mutex<ServerState>>,
+    realtime: Arc<realtime::Realtime>,
     unload_timeout: unload_timeout::UnloadTimeoutRuntime,
     config: AppConfig,
 }
@@ -84,6 +86,12 @@ impl ServerState {
     }
 }
 
+impl axum::extract::FromRef<AppState> for Arc<realtime::Realtime> {
+    fn from_ref(state: &AppState) -> Self {
+        Arc::clone(&state.realtime)
+    }
+}
+
 #[derive(OpenApi)]
 #[openapi(
     paths(
@@ -94,7 +102,11 @@ impl ServerState {
         routes::models::model_metadata,
         routes::models::unload_model,
         routes::models::list_models,
-        routes::transcriptions::transcriptions
+        routes::transcriptions::transcriptions,
+        routes::realtime::create,
+        routes::realtime::audio,
+        routes::realtime::finish,
+        routes::realtime::close
     ),
     components(schemas(
         routes::transcriptions::TranscriptionForm,
@@ -110,7 +122,12 @@ impl ServerState {
         crate::engine::EngineCapabilities,
         TextResponse,
         format::VerboseJson,
-        format::VerboseSegment
+        format::VerboseSegment,
+        realtime::RealtimeCreateRequest,
+        realtime::RealtimeCreateResponse,
+        realtime::RealtimeUpdate,
+        realtime::RealtimeFinal,
+        realtime::RealtimeVolatile
     )),
     tags((name = "vibe-server", description = "vibe-server transcription server"))
 )]
@@ -133,6 +150,7 @@ pub async fn serve(
     let state = AppState {
         unload_timeout: unload_timeout::UnloadTimeoutRuntime::start(unload_timeout, Arc::clone(&inner)),
         inner,
+        realtime: Arc::new(realtime::Realtime::default()),
         config,
     };
     let ready_config = state.config;
@@ -147,6 +165,10 @@ pub async fn serve(
             delete(routes::models::unload_model).get(routes::models::list_models),
         )
         .route("/v1/audio/transcriptions", post(routes::transcriptions::transcriptions))
+        .route("/v1/realtime", post(routes::realtime::create))
+        .route("/v1/realtime/{id}/audio", post(routes::realtime::audio))
+        .route("/v1/realtime/{id}/finish", post(routes::realtime::finish))
+        .route("/v1/realtime/{id}", delete(routes::realtime::close))
         .merge(SwaggerUi::new("/docs").url("/openapi.json", ApiDoc::openapi()))
         .layer(DefaultBodyLimit::max(MAX_UPLOAD_SIZE))
         .layer(TraceLayer::new_for_http())

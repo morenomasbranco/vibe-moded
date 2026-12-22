@@ -2,7 +2,7 @@ import { m } from '~/paraglide/messages.js'
 import { NativeSelect } from '~/components/ui/native-select'
 import { Switch } from '~/components/ui/switch'
 import { offlineSupportsTarget } from '~/lib/offline-translation'
-import { engineOf, languageLabel, useLiveTranscriptSettings, useTranslationSettings, type TranslationEngine } from '~/lib/translation'
+import { engineOf, languageLabel, useLiveTranscriptSettings, useTranslationSettings, type LiveEngineSetting, type TranslationEngine } from '~/lib/translation'
 import { TranslationLanguageSelect } from '~/pages/main/components/translation-language-select'
 import { SettingsGroup, SettingsNote, SettingsRow } from './shared'
 
@@ -22,6 +22,19 @@ export function TranslationSection({ onOpenAi }: { onOpenAi: () => void }) {
 				<SettingsRow label={m.liveTranscriptEnable()} description={m.liveTranscriptEnableDescription()} clampDescription={false}>
 					<Switch checked={live.enabled} onCheckedChange={(enabled) => setLive({ ...live, enabled })} />
 				</SettingsRow>
+				{/* Added: continuous engines (Apple on macOS, Nemotron elsewhere) or the classic pieces. */}
+				<div className="space-y-2 px-4 py-3">
+					<p className="text-sm text-foreground">{m.liveEngineSetting()}</p>
+					<NativeSelect
+						className="h-9 max-w-sm rounded-lg text-sm"
+						value={live.engine ?? 'auto'}
+						disabled={!live.enabled}
+						onChange={(event) => setLive({ ...live, engine: event.target.value as LiveEngineSetting, streamOfferDismissed: false })}>
+						<option value="auto">{m.liveEngineAuto()}</option>
+						<option value="classic">{m.liveEngineClassic()}</option>
+					</NativeSelect>
+					<p className="text-xs leading-5 text-muted-foreground">{m.liveEngineDescription()}</p>
+				</div>
 			</SettingsGroup>
 
 			<SettingsGroup title={m.translationSection()}>

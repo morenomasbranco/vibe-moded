@@ -77,6 +77,27 @@ enum Command {
         output: Option<String>,
     },
     Devices,
+    /// Feed a file to a realtime (Nemotron) stream as a recording would, and measure the delay.
+    RealtimeSim {
+        model: String,
+        audio: String,
+        #[arg(short, long, default_value = "auto")]
+        language: String,
+        /// Audio per push, as the recorder would send it.
+        #[arg(long, default_value_t = 200)]
+        block_ms: u64,
+        /// New audio before the words still being spoken are decoded again.
+        #[arg(long, default_value_t = 300)]
+        volatile_ms: u64,
+        /// Push as fast as possible instead of at the pace of the audio.
+        #[arg(long)]
+        fast: bool,
+        #[arg(long)]
+        no_gpu: bool,
+        /// Only the summary.
+        #[arg(short, long)]
+        quiet: bool,
+    },
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -166,6 +187,30 @@ pub async fn run() -> anyhow::Result<()> {
         }
         Command::Pull { url, output } => pull::pull_file(&url, output.as_deref()).await,
         Command::Devices => devices_command(config),
+        Command::RealtimeSim {
+            model,
+            audio,
+            language,
+            block_ms,
+            volatile_ms,
+            fast,
+            no_gpu,
+            quiet,
+        } => {
+            tokio::task::spawn_blocking(move || {
+                crate::realtime_sim::run(crate::realtime_sim::SimArgs {
+                    model,
+                    audio,
+                    language,
+                    block_ms,
+                    volatile_ms,
+                    realtime: !fast,
+                    no_gpu,
+                    quiet,
+                })
+            })
+            .await?
+        }
     }
 }
 

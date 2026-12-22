@@ -6,6 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '~/components/ui/popover
 import { Spinner } from '~/components/ui/spinner'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '~/components/ui/dropdown-menu'
 import { liveTranscriptText, useLiveTranscript, type LiveCopyPart } from '~/lib/live-transcript'
+import { LiveStreamOffer } from './live-stream-offer'
 import { formatElapsed } from '~/lib/recording-messages'
 import { useLiveTranscriptSettings } from '~/lib/translation'
 import { usePreferenceProvider } from '~/providers/preference'
@@ -17,7 +18,7 @@ import { usePreferenceProvider } from '~/providers/preference'
 export default function LiveTranscriptPanel() {
 	const [settings] = useLiveTranscriptSettings()
 	const preference = usePreferenceProvider()
-	const { pieces, draft, transcribing, error } = useLiveTranscript()
+	const { pieces, draft, transcribing, error, engine, installing, offerStreamModel } = useLiveTranscript()
 	const [copied, setCopied] = useState(false)
 	const scrollRef = useRef<HTMLDivElement>(null)
 	const stickRef = useRef(true)
@@ -48,7 +49,13 @@ export default function LiveTranscriptPanel() {
 					<span className="relative inline-flex h-2 w-2 rounded-full bg-red-500" />
 				</span>
 				<span className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{m.liveTranscript()}</span>
-				{transcribing && <Spinner className="h-3 w-3 text-muted-foreground" />}
+				{/* Added: which engine listens continuously, if one does. */}
+				{engine && (
+					<span className="rounded-full border border-border/60 px-1.5 py-px text-[10px] leading-4 text-muted-foreground/80">
+						{engine === 'apple' ? m.liveEngineApple() : m.liveEngineNemotron()}
+					</span>
+				)}
+				{transcribing && !engine && <Spinner className="h-3 w-3 text-muted-foreground" />}
 				{/* Added: copy everything, only the original, or only the translation. */}
 				<DropdownMenu>
 					<DropdownMenuTrigger asChild>
@@ -71,7 +78,15 @@ export default function LiveTranscriptPanel() {
 				}}
 				dir={preference.textAreaDirection}
 				className="max-h-[38vh] min-h-[96px] space-y-2.5 overflow-y-auto px-3 py-3 text-start">
-				{pieces.length === 0 && !error && <p className="text-sm text-muted-foreground">{m.liveListening()}</p>}
+				{installing && (
+					<span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+						<Spinner className="h-3 w-3" />
+						{m.liveInstallingApple()}
+					</span>
+				)}
+				{pieces.length === 0 && !draft && !error && !installing && (
+					<p className="text-sm text-muted-foreground">{engine ? m.liveListeningStream() : m.liveListening()}</p>
+				)}
 				{pieces.map((piece) => (
 					<div key={piece.index} className="flex gap-2.5">
 						<span dir="ltr" className="mt-0.5 shrink-0 font-mono text-[10px] text-muted-foreground/70 tabular-nums">
@@ -113,6 +128,7 @@ export default function LiveTranscriptPanel() {
 				)}
 				{error && <p className="text-xs text-destructive">{error}</p>}
 			</div>
+			{offerStreamModel && !engine && <LiveStreamOffer />}
 		</div>
 	)
 }
