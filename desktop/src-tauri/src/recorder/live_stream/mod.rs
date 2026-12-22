@@ -121,8 +121,13 @@ fn failure(error: &eyre::Report) -> StreamEvent {
     StreamEvent::Error { code, message }
 }
 
+/// The most audio a backend gets at once: two seconds at 16 kHz. Its text only comes back when a
+/// piece is done, so with everything that waited in one piece, an engine slower than the speech
+/// would show nothing for longer and longer.
+const MOST_AT_ONCE: usize = 32_000;
+
 /// The worker: audio in, the backend's text out. Messages that queued up while the backend was
-/// busy go to it as one batch, so a slow engine gets bigger requests rather than a backlog.
+/// busy are put together, and go to it in pieces of a size that keeps the text coming.
 fn run(rx: Receiver<Message>, starter: Starter, emit: &Emit) {
     let mut starter = Some(starter);
     let mut backend: Option<Box<dyn Backend>> = None;
@@ -159,8 +164,9 @@ fn run(rx: Receiver<Message>, starter: Starter, emit: &Emit) {
                 }
             }
         }
-        if let Some(active) = backend.as_mut() {
-            if let Err(error) = active.push(&samples) {
+        for piece in samples.chunks(MOST_AT_ONCE) {
+            let Some(active) = backend.as_mut() else { break };
+            if let Err(error) = active.push(piece) {
                 tracing::warn!("live stream: {error:#}");
                 emit(failure(&error));
                 backend = None;
@@ -354,6 +360,48 @@ mod tests {
             "queued audio goes as one batch; none after Finish"
         );
         assert_eq!(kinds(&events.lock().unwrap()), vec!["final", "done"]);
+    }
+
+    #[test]
+    fn what_waited_for_a_slow_engine_goes_to_it_in_short_pieces() {
+        let (emit, events) = recorder();
+        let pushed = Arc::new(StdMutex::new(Vec::new()));
+        let (tx, rx) = mpsc::channel();
+        for _ in 0..5 {
+            tx.send(Message::Audio {
+                offset_ms: 0,
+                samples: vec![0.0; 16_000],
+            })
+            .unwrap();
+        }
+        tx.send(Message::Finish).unwrap();
+        run(
+            rx,
+            fake_starter(pushed.clone(), Arc::new(StdMutex::new(Vec::new())), None),
+            &emit,
+        );
+        assert_eq!(*pushed.lock().unwrap(), vec![32_000, 32_000, 16_000]);
+        assert_eq!(kinds(&events.lock().unwrap()), vec!["final", "done"]);
+    }
+
+    #[test]
+    fn a_failure_in_the_middle_of_what_waited_drops_the_rest() {
+        let (emit, events) = recorder();
+        let pushed = Arc::new(StdMutex::new(Vec::new()));
+        let (tx, rx) = mpsc::channel();
+        tx.send(Message::Audio {
+            offset_ms: 0,
+            samples: vec![0.0; 100_000],
+        })
+        .unwrap();
+        tx.send(Message::Finish).unwrap();
+        run(
+            rx,
+            fake_starter(pushed.clone(), Arc::new(StdMutex::new(Vec::new())), Some(2)),
+            &emit,
+        );
+        assert_eq!(pushed.lock().unwrap().len(), 2);
+        assert_eq!(kinds(&events.lock().unwrap()), vec!["error", "done"]);
     }
 
     #[test]

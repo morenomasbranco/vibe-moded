@@ -2,6 +2,8 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import { m } from '~/paraglide/messages.js'
 import Layout, { SIDEBAR_STORAGE_KEY, TOGGLE_SIDEBAR_EVENT } from '~/components/layout'
+import { isMatchLive, useMatchSession } from '~/lib/match/session'
+import { useRecordingState } from '~/providers/recording'
 import IdleHero from './components/idle-hero'
 import PlayerBar from './components/player-bar'
 import RecentsSidebar from './components/recents-sidebar'
@@ -83,13 +85,16 @@ function MainContent() {
 }
 
 /**
- * Sidebar visibility: user toggle everywhere; entering a multi-file (batch) session
+ * Sidebar visibility: user toggle everywhere; entering a multi-file (batch) session, or a live match,
  * closes it ONCE (its own file rail takes the space) but the toggle still reopens it.
  */
 function useShowSidebar() {
 	const sidebarVisible = useSidebarVisible()
-	const { queue } = useSession()
-	const batch = queue.jobs.length > 1
+	const { queue, panel } = useSession()
+	const { phase, sessionId } = useRecordingState()
+	const matchLive = isMatchLive(useMatchSession(), phase, sessionId) && panel === 'match'
+	// Added: a match being recorded needs the width too, for its summary and chronicle.
+	const batch = queue.jobs.length > 1 || matchLive
 	const wasBatch = useRef(batch)
 	const visibleRef = useRef(sidebarVisible)
 	visibleRef.current = sidebarVisible

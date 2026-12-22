@@ -21,8 +21,8 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 vi.mock('./fs', () => ({ lsFiles: async () => [] }))
 vi.mock('./model', async (original) => ({ ...(await original<typeof import('./model')>()), getModelsFolder: async () => '/models' }))
 vi.mock('./offline-translation', () => ({
-	detectSentenceLanguage: async () => 'pt',
-	translateOffline: async (texts: string[]) => texts.map((text) => `EN: ${text}`),
+	detectSentenceLanguage: async (text: string) => (/ (the|and|is|of) /.test(text) ? 'en' : text.length > 20 ? 'pt' : null),
+	translateOffline: async (texts: string[], target: string) => texts.map((text) => `${target}: ${text}`),
 }))
 
 import { createLiveRunner, useLiveTranscript, type Deps } from './live-transcript'
@@ -35,11 +35,11 @@ vi.mock('react', async (original) => ({
 }))
 const read = () => useLiveTranscript()
 
-const deps = (patch: Partial<ReturnType<Deps['translation']>> = {}): Deps => ({
+const deps = (patch: Partial<ReturnType<Deps['translation']>> = {}, lang = 'pt'): Deps => ({
 	preference: () =>
 		({
 			modelPath: '/models/turbo.bin',
-			modelOptions: { lang: 'pt' },
+			modelOptions: { lang },
 			displayLanguage: 'pt-BR',
 			gpuDevice: null,
 			noGpu: false,
@@ -81,10 +81,38 @@ describe('the live transcript as a stream', () => {
 		expect(read().draft).toBeNull()
 		await flush()
 		await flush()
-		expect(read().pieces[0].translation).toBe('EN: Em relação à Vermelha, achei uma decisão errada.')
+		// Portuguese is never translated, whatever language Settings names.
+		expect(read().pieces[0].translation).toBeUndefined()
 
 		runner.stream(event({ kind: 'volatile', offsetMs: 2600, text: 'E tudo o que' }))
 		expect(read().draft?.index).toBe(1)
+	})
+
+	it('translates other languages into Portuguese only', async () => {
+		const runner = createLiveRunner(deps({ targetLanguage: 'fr' }, 'en'))
+		runner.begin(sid)
+		await flush()
+		await flush()
+		runner.stream(event({ kind: 'volatile', offsetMs: 0, text: 'This is the' }))
+		await flush()
+		await flush()
+		expect(read().draft?.translation).toBe('pt-PT: This is the')
+		runner.stream(event({ kind: 'final', offsetMs: 0, endMs: 2400, text: 'This is the end of the match.' }))
+		await flush()
+		await flush()
+		expect(read().pieces[0].translation).toBe('pt-PT: This is the end of the match.')
+	})
+
+	it('with automatic detection, leaves the Portuguese sentences alone', async () => {
+		const runner = createLiveRunner({ ...deps({ targetLanguage: 'en' }, 'auto') })
+		runner.begin(sid)
+		await flush()
+		await flush()
+		runner.stream(event({ kind: 'ready', engine: 'nemotron', locale: null }))
+		runner.stream(event({ kind: 'final', offsetMs: 0, endMs: 2400, text: 'O jogo ficou decidido na segunda parte.' }))
+		runner.stream(event({ kind: 'final', offsetMs: 2400, endMs: 5000, text: 'We knew what the plan of the opponent was.' }))
+		for (let turn = 0; turn < 6; turn += 1) await flush()
+		expect(read().pieces.map((piece) => piece.translation)).toEqual([undefined, 'pt-PT: We knew what the plan of the opponent was.'])
 	})
 
 	it('ignores pieces cut for a streamed session', async () => {

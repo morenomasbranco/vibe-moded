@@ -1,19 +1,22 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { FolderOpen, Link2, Mic, Plus, Upload, X } from 'lucide-react'
 import { siFacebook, siInstagram, siTiktok, siX, siYoutube } from 'simple-icons'
-import { useEffect } from 'react'
 import { m } from '~/paraglide/messages.js'
-import AudioDeviceInput from '~/components/audio-device-input'
 import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
 import { Spinner } from '~/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '~/components/ui/tooltip'
+import { SoccerBall } from '~/icons/soccer-ball'
+import { isMatchLive, useMatchSession } from '~/lib/match/session'
 import { cn } from '~/lib/style'
 import { parseMediaLinks } from '~/lib/ytdlp'
-import { useRecordingController } from '~/providers/recording'
+import { useRecordingState } from '~/providers/recording'
 import { useSession, type IdlePanel } from '../session'
+import MatchLive from './match-live'
+import MatchPanel from './match-panel'
 import QuietRow from './quiet-row'
 import RecordLive from './record-live'
+import RecordForm, { useRecordingPanel } from './record-panel'
 
 /** One segment of the joined source switcher: icon-only keys, the active one reads as raised. */
 function Segment({ active, label, onClick, children }: { active?: boolean; label: string; onClick: () => void; children: React.ReactNode }) {
@@ -38,47 +41,10 @@ function Segment({ active, label, onClick, children }: { active?: boolean; label
 }
 
 function RecordPanel() {
-	const { recording, preference } = useSession()
-	const controller = useRecordingController()
-
-	useEffect(() => {
-		// The recording hook loads audio devices for this tab only.
-		preference.setHomeTab('record')
-		// While this panel is on screen it is the recording's controls; elsewhere the compact bar is.
-		controller.setPanelVisible(true)
-		return () => controller.setPanelVisible(false)
-	}, [])
-
+	const { recording } = useSession()
+	useRecordingPanel()
 	if (recording.phase === 'recording' || recording.phase === 'saving') return <RecordLive />
-
-	return (
-		// Device labels become eyebrows and the triggers drop to h-10 so the panel stays a compact
-		// tool row instead of a form. Restyled from here to keep AudioDeviceInput's API untouched.
-		<div
-			className={cn(
-				'flex w-full flex-col gap-5 py-2.5',
-				'[&_label]:text-[11px] [&_label]:font-medium [&_label]:tracking-[0.08em] [&_label]:text-muted-foreground [&_label]:uppercase',
-			)}>
-			<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&>div]:space-y-1.5 [&_button]:h-10 [&_button]:rounded-xl">
-				<AudioDeviceInput type="input" devices={recording.devices} device={recording.inputDevice} setDevice={recording.setInputDevice} />
-				<AudioDeviceInput
-					type="output"
-					devices={recording.devices}
-					device={recording.outputDevice}
-					setDevice={recording.setOutputDevice}
-					disabled={recording.systemAudioUnavailable}
-					hint={recording.systemAudioUnavailable ? m.recordingSystemAudioNeedsSoundServer() : undefined}
-				/>
-			</div>
-			<Button
-				onClick={() => void recording.startRecord()}
-				disabled={!preference.modelPath || recording.phase === 'starting' || (!recording.inputDevice && !recording.outputDevice)}
-				className="h-10 w-full rounded-xl disabled:opacity-40">
-				{recording.phase === 'starting' ? <Spinner className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-				{m.startRecord()}
-			</Button>
-		</div>
-	)
+	return <RecordForm onStart={() => void recording.startRecord()} />
 }
 
 // Bundled monochrome brand marks of the most-used yt-dlp sources — fills the panel with a
@@ -254,6 +220,10 @@ function LinkPanel() {
 export default function IdleHero() {
 	const { dragging, browse, collectingFolder, panel, setPanel, link } = useSession()
 
+	const match = useMatchSession()
+	const { phase, sessionId } = useRecordingState()
+	const matchLive = isMatchLive(match, phase, sessionId)
+
 	function selectPanel(next: IdlePanel) {
 		// A live recording no longer pins this tab: Stop follows the user in the recording bar (#1772).
 		if (next === panel) return
@@ -261,22 +231,40 @@ export default function IdleHero() {
 		if (next === 'link') void link.switchToLinkTab()
 	}
 
+	const switcher = (
+		<div className="mx-auto inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-muted/60 p-1">
+			<Segment active={panel === 'none'} label={m.fromFile()} onClick={() => selectPanel('none')}>
+				<FolderOpen className="h-[18px] w-[18px]" />
+			</Segment>
+			<Segment active={panel === 'record'} label={m.record()} onClick={() => selectPanel('record')}>
+				<Mic className="h-[18px] w-[18px]" />
+			</Segment>
+			{/* Added: the match mode. */}
+			<Segment active={panel === 'match'} label={m.matchMode()} onClick={() => selectPanel('match')}>
+				<SoccerBall className="h-[18px] w-[18px]" />
+			</Segment>
+			<Segment active={panel === 'link'} label={m.fromLink()} onClick={() => selectPanel('link')}>
+				<Link2 className="h-[18px] w-[18px]" />
+			</Segment>
+		</div>
+	)
+
+	// Added: a match being recorded takes the whole page, for the summary and the chronicle side by side.
+	if (panel === 'match' && matchLive) {
+		return (
+			<div className="mx-auto flex min-h-0 w-full max-w-[1500px] flex-1 flex-col gap-3 px-5 pb-4">
+				{switcher}
+				<MatchLive />
+			</div>
+		)
+	}
+
 	return (
 		// One optical column: pills, active source and quiet row all span max-w-xl with a 20px rhythm.
 		// The extra bottom padding lifts the column above the true centre — optically centred reads better.
 		<div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-5 px-6 pt-4 pb-[30vh]">
 			{/* Joined source switcher: one control, three keys; the active source replaces the drop area. */}
-			<div className="mx-auto inline-flex items-center gap-1 rounded-full border border-border bg-muted/60 p-1">
-				<Segment active={panel === 'none'} label={m.fromFile()} onClick={() => selectPanel('none')}>
-					<FolderOpen className="h-[18px] w-[18px]" />
-				</Segment>
-				<Segment active={panel === 'record'} label={m.record()} onClick={() => selectPanel('record')}>
-					<Mic className="h-[18px] w-[18px]" />
-				</Segment>
-				<Segment active={panel === 'link'} label={m.fromLink()} onClick={() => selectPanel('link')}>
-					<Link2 className="h-[18px] w-[18px]" />
-				</Segment>
-			</div>
+			{switcher}
 
 			{/* Fixed-height slot sized to the drop zone so switching sources never moves the pills or the quiet row. */}
 			<div className="flex min-h-[220px] w-full flex-col justify-center">
@@ -321,7 +309,7 @@ export default function IdleHero() {
 							transition={{ duration: 0.18, ease: 'easeOut' }}
 							// Same footprint as the drop zone so the composition stays anchored.
 							className="flex min-h-[220px] w-full flex-col justify-center rounded-[1.25rem] border border-border bg-muted/30 px-7">
-							{panel === 'record' ? <RecordPanel /> : <LinkPanel />}
+							{panel === 'record' ? <RecordPanel /> : panel === 'match' ? <MatchPanel /> : <LinkPanel />}
 						</motion.div>
 					)}
 				</AnimatePresence>

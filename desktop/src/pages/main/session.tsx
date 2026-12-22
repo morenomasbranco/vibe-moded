@@ -17,12 +17,13 @@ import { usePreferenceProvider, type Preference } from '~/providers/preference'
 import { useAudioDownload } from '~/pages/home/hooks/use-audio-download'
 import { useRecording } from '~/pages/home/hooks/use-recording'
 import { useDropTarget } from './hooks/use-drop-target'
+import { useMatches, type Matches } from './hooks/use-matches'
 import { useSummaries, type Summaries } from './hooks/use-summaries'
 import { useTranscribeQueue, type TranscribeQueue } from './hooks/use-transcribe-queue'
 import { useTranslations, type Translations } from './hooks/use-translations'
 
 export type SessionMode = 'idle' | 'working' | 'done'
-export type IdlePanel = 'none' | 'record' | 'link'
+export type IdlePanel = 'none' | 'record' | 'match' | 'link'
 
 type Recording = ReturnType<typeof useRecording>
 
@@ -39,6 +40,8 @@ export interface Session {
 	summaries: Summaries
 	/** Added: automatic translation of finished transcripts (settings → Translation). */
 	translations: Translations
+	/** Added: what happened in a recorded match, and its chronicle (the "Jogo" mode). */
+	matches: Matches
 	preference: Preference
 	dragging: boolean
 	panel: IdlePanel
@@ -70,6 +73,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 	const queue = useTranscribeQueue()
 	const summaries = useSummaries(queue)
 	const translations = useTranslations(queue)
+	const matches = useMatches(queue)
 	const [panel, setPanel] = useState<IdlePanel>('none')
 	const [collectingFolder, setCollectingFolder] = useState(false)
 	const recoveryRef = useRef<Promise<number>>(Promise.resolve(0))
@@ -140,7 +144,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 		[enqueuePaths],
 	)
 
-	const recording = useRecording(() => setPanel('record'))
+	const recording = useRecording(() => setPanel((current) => (current === 'match' ? current : 'record')))
 	const link = useAudioDownload(transcribeDownloads)
 
 	// A recording becomes a durable project first (the recording provider saves it, on any page).
@@ -278,6 +282,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 			queue,
 			summaries,
 			translations,
+			matches,
 			preference,
 			dragging,
 			panel,
@@ -295,6 +300,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 			queue,
 			summaries,
 			translations,
+			matches,
 			preference,
 			dragging,
 			panel,

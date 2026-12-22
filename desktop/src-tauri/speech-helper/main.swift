@@ -210,10 +210,13 @@ enum Engine {
             emitError("unsupported_locale", "The language \(requested) is not supported.")
             return
         }
+        // The options of Apple's `progressiveTranscription` preset, for live audio. Without
+        // `fastResults` the engine waits for several seconds of context before it reports
+        // anything, and words show up a sentence at a time instead of as they are said.
         let transcriber = SpeechTranscriber(
             locale: locale,
             transcriptionOptions: [],
-            reportingOptions: [.volatileResults],
+            reportingOptions: [.volatileResults, .fastResults],
             attributeOptions: [.audioTimeRange]
         )
 
@@ -253,6 +256,8 @@ enum Engine {
         }
 
         do {
+            // Loads the model now rather than with the first words.
+            try await analyzer.prepareToAnalyze(in: format)
             try await analyzer.start(inputSequence: inputs)
         } catch {
             emitError("engine_start_failed", "The speech engine did not start: \(error.localizedDescription)")
