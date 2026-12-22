@@ -80,7 +80,11 @@ function mend(text: string) {
 			.replace(/\besp[a-z]*dores\b/g, 'espetadores')
 			.replace(/\bgols\b/g, 'golos')
 			// "Empatou o Braga", and "e é golo!" at the end of a move: neither can be anything else.
-			.replace(/\bempato (?=(?:o |a )?T\d)/g, 'empata ')
+			.replace(/\bfala o golo?\b/g, 'faz o golo')
+		.replace(/\bremati\b/g, 'remata')
+		.replace(/\barrebato d[eo] (?=P)/g, 'remate de ')
+		.replace(/\b(?:remato|romato|arremato|rumate)\b/g, 'remate')
+		.replace(/\bempato (?=(?:o |a )?T\d)/g, 'empata ')
 			.replace(/\b(e|defende) a gol[o]?(?=$|[!,]| foi gol)/g, '$1 e golo')
 	)
 }

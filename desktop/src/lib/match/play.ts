@@ -17,6 +17,7 @@ export class Play {
 	private attempt: Told | null = null
 	/** A shot with nobody's name on it yet, and no end. */
 	private bare: { cue: Cue; moment: Moment; at: number } | null = null
+	private half: { cue: Cue; moment: Moment; at: number } | null = null
 	private alone: { cue: Cue; moment: Moment; at: number } | null = null
 	private lastCorner: Told | null = null
 	private lastOffside: Told | null = null
@@ -43,6 +44,7 @@ export class Play {
 	cut() {
 		this.attempt = null
 		this.bare = null
+		this.half = null
 		this.alone = null
 		this.lastCorner = null
 		this.lastOffside = null
@@ -94,6 +96,21 @@ export class Play {
 		}
 		const { bare } = this
 		if (cue.weight === 0) {
+			// "Que defesa! … o remate surpreendente de Rios": two halves of a shot nobody told outright.
+			const half = this.half && at - this.half.at <= 12 * SECOND ? this.half : null
+			this.half = { cue, moment, at }
+			if (!bare && half && (half.cue.outcome === 'saved' ? cue.manner !== undefined || cue.player !== undefined : cue.outcome === 'saved' && half.cue.player !== undefined)) {
+				this.half = null
+				const [end, taken] = half.cue.outcome === 'saved' ? [half, { cue, moment }] : [{ cue, moment }, half]
+				const shooter = ledger.person(taken.moment.sentence, taken.cue.player)
+				// "… e a defesa!" "De Costas, e o remate surpreendente…": the save goes on in the next sentence.
+				const named = end === half ? /^(?:d[eoa] )+P(\d+)/.exec(sentence.text) : null
+				const by = keeper ?? ledger.person(end.moment.sentence, end.cue.other) ?? (named ? ledger.person(sentence, Number(named[1])) : null)
+				if (shooter?.side) [side, from] = [shooter.side, 'player']
+				else if (by?.side) [side, from] = [other(by.side), 'player']
+				this.writeShot({ ...taken.cue, outcome: 'saved' }, half.moment, side, from, shooter, by)
+				return
+			}
 			// How a nameless shot ended: enough to write it down.
 			if (!bare || !cue.outcome || at - bare.at > 12 * SECOND) return
 			this.bare = null

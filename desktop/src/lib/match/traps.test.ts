@@ -218,6 +218,33 @@ describe('a flag after a goal', () => {
 	})
 })
 
+describe('a shot nobody calls one', () => {
+	it.each([
+		['Pavlidis vai tentar de longe, sai à figura de Rui Silva.', 'shot home Pavlidis (Rui Silva) saved'],
+		['Não esteve assim tão longe, Trincão.', 'shot away Trincão wide'],
+		['Pavlidis não conseguiu finalizar bem.', 'chance home Pavlidis'],
+		['Uma grande defesa de Trubin e um grande lance de Trincão.', 'shot away Trincão (Trubin) saved'],
+	])('%s', (line, expected) => {
+		expect(events(line)).toEqual([expected])
+	})
+
+	it('is put together from two halves', () => {
+		expect(events('Atenção a esta bola e a defesa!', 'De Trubin, e o remate surpreendente de Trincão.')).toEqual(['shot away Trincão (Trubin) saved'])
+	})
+
+	it.each([
+		'Desmarca-se bem nas costas da defesa.',
+		'O Benfica não está longe da área.',
+		'Entra agora em campo a equipa médica do Sporting.',
+		'Quem entra agora?',
+		'Lukebakio entra agora.',
+		'E Lukebakio, que entra agora.',
+		'O Benfica é o primeiro do grupo.',
+	])('%s', (line) => {
+		expect(events(line).filter((event) => /goal|shot|chance/.test(event))).toEqual([])
+	})
+})
+
 describe('who scored', () => {
 	it.each([
 		['Trincão passa por Dahl, passa por Otamendi, remata, golo! Golo do Sporting!', 'goal away Trincão 0-1'],

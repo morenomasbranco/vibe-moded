@@ -12,6 +12,7 @@ import { selecao } from './fixtures/selecao'
 import { semNomes } from './fixtures/semnomes'
 import { shouted } from './fixtures/shouted'
 import { taca } from './fixtures/taca'
+import { television } from './fixtures/television'
 
 const TOLD = new Set(['goal', 'disallowedGoal', 'penaltyAwarded', 'penaltyMissed', 'yellowCard', 'redCard'])
 
@@ -142,8 +143,31 @@ describe('whole commentaries', () => {
 		expect(goals.map((event) => event.side)).toEqual(['home', 'away', 'home', 'away', 'home'])
 		expect(goals.map((event) => event.player ?? null)).toEqual([null, 'Pau Víctor', null, 'Ricardo Horta', null])
 		// Who scored was not heard: the user is asked.
-		expect(goals.map((event) => event.uncertain === true)).toEqual([true, true, true, false, true])
+		expect(goals.map((event) => event.uncertain === true)).toEqual([true, false, true, false, true])
 		expect(score).toEqual({ home: 3, away: 2 })
+	})
+
+	it('follows more than the goals of a television commentary with the names misheard', () => {
+		const { events, score } = analysed(television)
+		expect(score).toEqual({ home: 2, away: 0 })
+		expect(events.map(inShort)).toEqual([
+			"1' kickoff",
+			"1' shot away (Tzolakis) saved",
+			"7' shot away Matheus Cunha",
+			"12' shot home Oli McBurnie (Senne Lammens) saved",
+			"17' goal home Semi Ajayi 1-0",
+			"30' chance away Dorgu",
+			"38' goal home Nobel Mendy 2-0",
+			"45+2' halftime",
+			"46' secondHalf",
+			"51' shot away Bruno Fernandes (Tzolakis) saved",
+			"57' shot home Belloumi wide",
+			"64' injury home Nobel Mendy",
+			"71' shot home Oli McBurnie wide",
+			"75' shot away (Tzolakis) saved",
+			"80' shot away Mainoo blocked",
+			"90+5' fulltime",
+		])
 	})
 
 	it('hears the same match line by line as all at once', () => {

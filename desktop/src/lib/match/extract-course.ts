@@ -52,7 +52,7 @@ const PHASES: [CourseKind, 1 | 2, RegExp][] = (
 		['fulltime', 1, `^(?:e )?(?:acabou|terminou|termina|acaba|terminado|esta terminado|esta acabado|esta feito|ja esta|fim)$|\\b(?:e o |ai esta o )?(?:fim|final) (?:de jogo|${OF_GAME})\\b|\\btermina(?:do|da|ou)? (?:tudo )?(?:n[oa]|em) H\\b|^(?:acabou|terminou)\\b(?! (?:por|com|de|a|o|em|na|no|para))`],
 		['kickoff', 2, `\\b(?:comeca|comecou|arranca|arrancou|inicia-se|iniciou-se|tem inicio|principia)${FEW} (?:${GAME}|a primeira parte|o primeiro tempo)\\b|${WHISTLE} (?:para )?(?:o )?(?:inicio|comeco|arranque)|\\b(?:esta|foi|ai esta)(?: [a-z]+)? (?:dado )?o (?:pontape de saida|apito inicial)|\\b(?:apito inicial)$|\\b(?:ja )?(?:rola|rola ja|gira) a bola\\b|\\ba bola (?:ja )?(?:rola|gira|esta a rolar)|\\bbola a rolar|\\bja se joga\\b|${GAME} (?:em|esta em) (?:andamento|marcha|curso|movimento)|\\besta em (?:jogo|andamento|marcha|curso|movimento) ${GAME}`],
 		['kickoff', 2, '^(?:e )?apit(?:a|ou)\\b.*(?:,| e) (?:sai|saiu)(?: a jogar)? (?:com bola |com a bola )?(?:[oa]s? )?(?:T\\d|equipa|visit|jogar)|^(?:e )?apit(?:a|ou)\\b.* sai a jogar\\b'],
-		['kickoff', 1, '^(?:e )?(?:comecou|comeca|ja comecou|esta em jogo|arrancou)$|\\b(?:da|dado|deu|sai)(?: [a-zT0-9]+){0,3} (?:o )?pontape de saida'],
+		['kickoff', 1, '(?:^|,|, e|^e) (?:o )?inicio d[oa] (?:jogo|partida|encontro)$|^(?:e )?(?:comecou|comeca|ja comecou|esta em jogo|arrancou)$|\\b(?:da|dado|deu|sai)(?: [a-zT0-9]+){0,3} (?:o )?pontape de saida'],
 	] as [CourseKind, 1 | 2, string][]
 ).map(([kind, weight, source]) => [kind, weight, new RegExp(source)]) // prettier-ignore
 

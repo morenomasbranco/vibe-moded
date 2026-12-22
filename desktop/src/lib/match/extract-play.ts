@@ -127,19 +127,24 @@ export function rolesIn(text: string): Roles {
 
 const SHOT =
 	/\b(?:remat(?:a|ou|e)|atir(?:a|ou)|dispar(?:a|ou|o)|cabece(?:ia|ou|amento)|cabecada|chut(?:a|ou)|tiro|finaliza(?:cao)?|finalizou|bomba|pontape de (?:bicicleta|ressaca|moinho)|livre direto)\b/g
+/** "Vai tentar de longe, sai à figura", "não esteve assim tão longe, Rios": a shot without the word. */
+const TRIED = /\btent(?:a|ou|ar)(?:-se)?(?: a sorte)?(?: de| do)? (?:longe|meia distancia|fora da area)\b/
+const NEARLY = /\bnao (?:esteve|passou|andou|ficou|saiu|foi)(?: (?:assim|muito|tao|la))* longe\b(?! d[aoe])/
 const SHOT_NOT =
 	/\b(?:nao|nem|sem|para|pode|podia|poderia|vai|ia|tenta|tentou|procura|procurou|quer|queria|prepara|preparou|deixa|pedia-se|pedia|angulo d[eo]|linha d[eo]|espaco para|zona d[eo]|posicao d[eo]|bloqueia|bloqueou|evita|impede|depois d[eo]|apos|antes d[eo]|ja|numero d[eo]|sim|ultimo|unico|falta d[eo])(?: (?:o|um|a|esse|qualquer|consegue|conseguiu|muito|fazer|chegar ao|primeiro|segundo))* $/
 const OUTCOMES: [ShotOutcome, RegExp][] = [
 	['post', /\b(?:(?:ao|no|a|na|o|ha|bate no|bola no|devolve o|acerta no|acertou no) (?:poste|trave|barra|ferro|ferros|travessao)\b(?! (?:mais|contrario|esquerdo d[ao] area|esta))|(?:estremece|abana|treme) a? ?(?:baliza|barra|trave))/],
-	['saved', /\b(?:defes[a](?! (?:do|da|dos|das) T|s? central| (?:contraria|adversaria|toda|esta|estava|corta|alivia|afasta|recupera|subida|muito))|defende|defendeu|nas maos|as maos|a figura|(?:segura|agarra|encaixa|voa|trava|nega|soca)(?: [a-z]+){0,2} (?:P\d+|o guarda redes|o guardiao|o keeper)|(?:P\d+|guarda redes|guardiao) (?:segura|agarra|encaixa|voa|trava|nega|soca|recolhe|faz a mancha|tira|estica)|para canto o guarda redes)\b/],
+	['saved', /\b(?:(?<!\b(?:costas|atras|frente|meio) d[ae] )defes[a](?! (?:do|da|dos|das) T|s? central| (?:contraria|adversaria|toda|esta|estava|corta|alivia|afasta|recupera|subida|muito))|defende|defendeu|nas maos|as maos|a figura|(?:segura|agarra|encaixa|voa|trava|nega|soca)(?: [a-z]+){0,2} (?:P\d+|o guarda redes|o guardiao|o keeper)|(?:P\d+|guarda redes|guardiao) (?:segura|agarra|encaixa|voa|trava|nega|soca|recolhe|faz a mancha|tira|estica)|para canto o guarda redes)\b/],
 	['blocked', /\b(?:bloquead[oa]|bloqueia|bloqueou|prensad[oa]|(?:contra|bate em|bate num|nas pernas d[eo]|embate em|intercetad[oa] por|desviad[oa] por) (?:o |a |um )?(?:P\d+|defesa|defesas|defensor|central|corpo|pernas|adversario|muralha|barreira)|na barreira|na muralha|na defesa|corta(?:do)? (?:o |a )?(?:P\d+|defesa|central)|desvia num|ressalta)\b/],
 	['over', /\b(?:por cima(?! d[aoe]s? (?:defesa|defesas|P\d|barreira|adversari|guarda))|sobre a (?:trave|barra|baliza)|para a bancada|para as nuvens|(?:muito|bastante|demasiado|bem) alt[oa]|para a lua|a sobrevoar)\b/],
-	['wide', /\b(?:ao lado(?! d(?:e|o|a|ele|ela|os) (?!baliza|poste|alvo))|para fora|(?:rente|junto|encostad[oa]|perto) a?[do]? ?(?:ao |o )?(?:poste|ferro)|rasar o (?:poste|ferro)|malhas? lateral|malhas? laterais|desenquadrad[oa]|pela linha (?:de fundo|final)|falha o alvo|falhou o alvo|passa perto|passou perto|bem perto|torto|torta)\b/],
+	['wide', /\b(?:remat(?:a|e|ou),? quase|ao lado(?! d(?:e|o|a|ele|ela|os) (?!baliza|poste|alvo))|para fora|(?:rente|junto|encostad[oa]|perto) a?[do]? ?(?:ao |o )?(?:poste|ferro)|rasar o (?:poste|ferro)|malhas? lateral|malhas? laterais|desenquadrad[oa]|pela linha (?:de fundo|final)|falha o alvo|falhou o alvo|passa perto|passou perto|bem perto|torto|torta)\b/],
 ] // prettier-ignore
 const LOUD_POST = rule(
 	'^<p>,? (?:ao|no|a|na) (?:poste|trave|barra|ferro)<end>|^(?:(?:a )?bola |e |que |foi )*(?:ao|no|a|na) (?:poste|trave|barra|ferro)<end>|\\b(?:bola|manda|mandou|acerta|acertou|bate|bateu|esbarra|esbarrou|devolve[a-z]*|atirou|atira)(?: [a-zP0-9]+){0,3} (?:ao|no|a|na|o) (?:poste|trave|barra|ferro|ferros|travessao)\\b',
 )
 const BY_THE_POST = /\b(?:segundo|primeiro|junto ao|perto do|rasar o|rente ao|ao lado do|longe do) (?:poste|ferro)/
+/** "Uma grande defesa de Lammens e um grande lance de McBurnie". */
+const MOVE_OF = rule('\\b(?:lance|jogada|iniciativa|trabalho|movimento)(?: (?:de|do|da))? <P>')
 const GREAT_SAVE = rule(
 	[
 		'\\b(?:que|grande|enorme|excelente|boa|bela|magnifica|incrivel|extraordinaria|outra|tremenda|fantastica|monumental|soberba) (?:[a-z]+ )?defesa',
@@ -169,6 +174,7 @@ const CHANCE = [
 	/\b(?:falha|falhou|desperdica|desperdicou|falhanco)(?: [a-zP0-9]+){0,5} (?:isolad[oa]|na cara|cara a cara|baliza aberta|escancarada|oportunidade|ocasiao|a boca da baliza)\b/,
 	/\b(?:P\d+|esta|fica|ficou|aparece|surge)(?: [a-z]+)? (?:completamente |totalmente )?isolad[oa]\b/,
 	/\b(?:cara a cara|frente a frente|na cara) (?:com|do|de|perante) (?:o |a )?(?:P\d|guarda redes|guardiao|golo)/,
+	/P\d+ nao (?:consegue|conseguiu|chega a|chegou a) (?:finalizar|rematar|desviar|encostar|emendar)\b/,
 	/\bincrivel (?:falhanco|falha)|\bfalhanco\b|\bcomo e que (?:isto|a bola|esta bola) nao (?:entra|entrou|foi)|\btira(?:da)?(?: [a-zP0-9]+){0,3} (?:em cima d[ea]|sobre a) linha/,
 ]
 const CHANCE_NOT = /\b(?:nao|nem|sem|poucas|nenhuma|a|foi a|teve a|tiveram|criou|criaram|primeira parte|ja teve|teve|houve|pode ser|mais uma) $/
@@ -176,7 +182,7 @@ const CHANCE_PLAYER = [
 	rule(
 		'\\b(?:oportunidade|ocasiao|chance|perdida|falhanco|falha|falhou|desperdica|desperdicou|isolad[oa])(?: (?!sobre|perante|com|frente|contra)[a-z]+){0,3} <P>',
 	),
-	rule('<P>(?:,[^P,]{0,30},)? (?:[a-z]+ ){0,4}(?:isolad[oa]|falha|falhou|desperdica|desperdicou|na cara|cara a cara|frente a frente|perdeu|perde)\\b'),
+	rule('<P>(?:,[^P,]{0,30},)? (?:[a-z]+ ){0,4}(?:isolad[oa]|falha|falhou|desperdica|desperdicou|na cara|cara a cara|frente a frente|perdeu|perde|nao (?:consegue|conseguiu|chega a|chegou a) (?:finalizar|rematar|desviar|encostar|emendar))\\b'),
 ]
 const FOR = rule('\\b(?:para|d[oa]s?|de|a favor d[eoa]) <T>')
 const SUBJECT_TEAM = rule('<T>(?: [a-z]+){0,4} (?:remata|atira|dispara|tenta|a rematar|perto|ameaca|cria|falha)')
@@ -224,7 +230,19 @@ export function shotCues(text: string, roles: Roles, asked: boolean): Cue[] {
 		break
 	}
 	if (cues.length === 0 && !asked) {
-		if (LOUD_POST.test(text) && !BY_THE_POST.test(text))
+		const tried = TRIED.exec(text) ?? NEARLY.exec(text)
+		if (tried && (outcome || (roles.named ?? actorBefore(text, text.length)) !== undefined))
+			cues.push({
+				kind: 'shot',
+				at: tried.index,
+				weight: roles.shooter !== undefined ? 2 : 1,
+				outcome: outcome ?? 'wide',
+				player: roles.shooter ?? actorBefore(text, text.length),
+				other: outcome === 'saved' ? roles.keeper : undefined,
+				team,
+				against,
+			})
+		else if (LOUD_POST.test(text) && !BY_THE_POST.test(text))
 			cues.push({
 				kind: 'shot',
 				at: 0,
@@ -242,7 +260,7 @@ export function shotCues(text: string, roles: Roles, asked: boolean): Cue[] {
 				weight: roles.keeper !== undefined ? 1 : 0,
 				outcome: 'saved',
 				other: roles.keeper,
-				player: roles.shooter,
+				player: roles.shooter ?? captured(MOVE_OF.exec(text)),
 				against,
 			})
 		else if (outcome) cues.push({ kind: 'shot', at: 0, weight: 0, outcome, other: outcome === 'saved' ? roles.keeper : undefined })

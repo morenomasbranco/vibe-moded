@@ -72,6 +72,9 @@ const VERBS: VerbRule[] = [
 	verb('\\b(?:e a bola|a bola|e) (?:ja )?(?:entrou|entra)<end>|^entrou$', 1),
 	verb('\\bpass(?:a|ou) (?:<T> )?(?:para|a) (?:a )?(?:frente|vencer|ganhar)(?! se)', 1),
 	verb('\\bfaz (?:o |mais um |outro )(?:seu )?(?:primeiro|segundo|terceiro|quarto|quinto|sexto)(?: gol[a-z]*)?(?=$|,| (?:do|da|de|dos|das|para|na|no|nesta|aos|e|<p>)\\b)', 2),
+	// "Vai ser… e não entra! Entra agora!"
+	verb('^(?:(?:e|ai|nao entra),? )+entra agora$', 2),
+	verb('T(\\d+),? e o (?:primeiro|segundo|terceiro|quarto|quinto)(?=$|,| (?:aos|ao minuto|dos|gol[a-z]*|do jogo|da partida|da noite|da tarde)\\b)(?! d[ao]s? (?:grupo|tabela|liga|classificados))', 1),
 	verb('^e (?:o )?(?:primeiro|segundo|terceiro|quarto|quinto|sexto)(?=$|,| (?:do|da) (?:<T>|noite|jogo|partida|encontro|tarde))', 1),
 	verb('\\bnao (?:falha|falhou|perdoa|perdoou|treme|tremeu)(?! (?:um|a|o|nenhum) (?!penalti|grande penalidade))', 1, { penalty: true }),
 	verb('\\b(?:converte|converteu|concretiza|transforma)(?: <P>)?(?= (?:em golo|o penalti|a grande penalidade|o castigo)|$|,)', 2, { penalty: true }),

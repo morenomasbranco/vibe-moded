@@ -33,7 +33,7 @@ export const COMMON = new Set(
 	desmarcacao desmarcado desmarcou despacha desperdica desperdicada desperdicou despeja desta destaque deste desvia desviado
 	desviou desvio deu devagar devia devolve dez dia dias dificil diga digo direita direito direto disparo dispara disparou disputa
 	disse distancia diz dizer do dois domina domingo dominio dono dor dores dos drible duas dupla dura duro durante
-	duelo e ei eis ela elas ele eles eliminatoria em emocao empata empatada empatado empatam empate empato empatou encaixa encaixou
+	duelo e ei eis ela elas ele eles eliminatoria em emocao empata empatada empatado empatam empate empato remati remato romato arremato rumate empatou encaixa encaixou
 	encontra encontro encosta encostou enche enfim enorme enquanto entao entendimento entra entrada entradas entram entrar entre
 	entrega entregou entrou entusiasmo enviou envia epoca equipa equipas era eram erro erros esforca escanteio escapa escapou esforco
 	espaco espacos especial espera espetacular espetaculo espetadores espectadores esquerda esquerdo essa essas esse esses esta

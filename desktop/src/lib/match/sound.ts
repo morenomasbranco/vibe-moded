@@ -4,6 +4,8 @@
  */
 
 const RULES: [RegExp, string][] = [
+	// McBurnie, McTominay.
+	[/^mc(?=[^aeiou])/g, 'mak'],
 	[/ç/g, 's'],
 	[/tch|sch|sh|ch/g, 'x'],
 	[/ph/g, 'f'],
@@ -18,6 +20,7 @@ const RULES: [RegExp, string][] = [
 	[/y/g, 'i'],
 	[/w/g, 'v'],
 	[/z/g, 's'],
+	[/mm/g, 'm'],
 	[/m(?=[^aeiou]|$)/g, 'n'],
 	[/(.)\1+/g, '$1'],
 	[/^e(?=s[^aeiou])/g, ''],
