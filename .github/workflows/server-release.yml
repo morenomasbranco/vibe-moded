@@ -46,7 +46,9 @@ jobs:
             binary: vibe-server-linux-amd64
           - runner: ubuntu-24.04-arm
             binary: vibe-server-linux-arm64
-          - runner: macos-15
+          # Apple silicon is built on an Intel machine: GitHub is often out of the arm64 ones.
+          - runner: macos-15-intel
+            target: aarch64-apple-darwin
             binary: vibe-server-darwin-arm64
             package_os: darwin
             package_arch: arm64
@@ -66,19 +68,33 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
       # No Vulkan SDK: the loader is opened at runtime (libs/patches/0003), so the binary links nothing from it.
       - name: Setup chore
         uses: getchore/setup-chore@v1
       - name: Download prebuilt GGML libs
+        if: matrix.target == ''
         run: chore fetch-libs
+      # fetch-libs takes the libs of the machine it runs on.
+      - name: Download prebuilt GGML libs for Apple silicon
+        if: matrix.target == 'aarch64-apple-darwin'
+        shell: bash
+        run: |
+          tag="libraries-ggml-$(cat libs/ggml-version)-r$(cat libs/revision)"
+          curl -fsSL --retry 3 -o libs.tar.gz "https://github.com/thewh1teagle/vibe/releases/download/$tag/ggml-libs-darwin-arm64.tar.gz"
+          rm -rf libs/lib
+          tar -xzf libs.tar.gz -C libs lib
+          rm libs.tar.gz
       - name: Build vibe-server
         shell: bash
         env:
           VIBE_SERVER_COMMIT: ${{ github.sha }}
         run: |
           export VIBE_SERVER_VERSION="${VERSION#server-}"
-          cargo build -p vibe-server --release ${{ matrix.cargo_flags }}
-          src="target/release/vibe-server"
+          target="${{ matrix.target }}"
+          cargo build -p vibe-server --release ${target:+--target "$target"} ${{ matrix.cargo_flags }}
+          src="target/${target:+$target/}release/vibe-server"
           if [[ "${{ runner.os }}" == "Windows" ]]; then
             src="${src}.exe"
           fi
