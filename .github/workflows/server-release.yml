@@ -29,6 +29,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.VERSION }}
+          # Started by hand, the tag goes on the commit that is built, not on the default branch.
+          target_commitish: ${{ github.sha }}
           name: Server ${{ env.VERSION }}
           # Never the repository's Latest: that badge, the website, and the updater belong to the app.
           prerelease: true
