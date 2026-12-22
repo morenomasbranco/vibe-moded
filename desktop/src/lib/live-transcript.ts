@@ -11,7 +11,8 @@ import { createLanguageGuard, detectSpokenLanguage } from './live-language'
 import { withoutUnsupportedOptions } from './model'
 import type { RecordingController } from './recording-controller'
 import type { Segment } from './transcript'
-import { detectSentenceLanguage, translateOffline } from './offline-translation'
+import { liveTarget, translateLive } from './live-translation'
+import { beginMatch, followTranscript, useMatchSession } from './match/session'
 import { chooseDeps, chooseStreamEngine, startStream, stopStream, streamModel, type LiveEngine, type StreamEvent, type StreamPreference } from './live-stream'
 import {
 	engineOf,
@@ -93,6 +94,8 @@ const listeners = new Set<() => void>()
 function update(patch: Partial<LiveTranscriptSnapshot>) {
 	snapshot = { ...snapshot, ...patch }
 	listeners.forEach((listener) => listener())
+	// Added: a match being recorded is read from its commentary.
+	followTranscript(snapshot.sessionId, snapshot.pieces, snapshot.draft)
 }
 
 function updatePiece(sessionId: string, index: number, patch: Partial<LivePiece>) {
@@ -133,7 +136,11 @@ export function liveTranscriptText(pieces: LivePiece[], part: LiveCopyPart = 'bo
 		return [piece.text, piece.translation !== piece.text ? piece.translation : null]
 	}
 	return pieces
-		.map((piece) => lines(piece).filter((text): text is string => Boolean(text?.trim())).join('\n'))
+		.map((piece) =>
+			lines(piece)
+				.filter((text): text is string => Boolean(text?.trim()))
+				.join('\n'),
+		)
 		.filter(Boolean)
 		.join(part === 'both' ? '\n\n' : '\n')
 }
@@ -165,15 +172,6 @@ function heardSoFar(sessionId: string) {
 		.slice(-2_000)
 }
 
-/**
- * Each piece is translated from the language it was said in, as people switch languages; a piece
- * too short to tell goes by everything heard so far.
- */
-async function translateLivePiece(text: string, language: string, sessionId: string) {
-	const source = await detectSentenceLanguage(text)
-	return (await translateOffline([text], language, source ? { source } : { sample: heardSoFar(sessionId) }))[0]
-}
-
 /** Runs the pieces of the current session one at a time, then their translations one at a time. */
 /** Exported for tests as `createLiveRunner`. */
 export function createLiveRunner(deps: Deps) {
@@ -192,6 +190,8 @@ function createRunner(deps: Deps) {
 	/** Added: the session whose audio goes to a continuous engine instead of being cut into pieces. */
 	let streaming: string | null = null
 	let streamHadText = false
+	/** Added: the language the continuous engine listens for, as it names it. */
+	let streamLocale: string | null = null
 	let flushTimer: number | null = null
 	let volatileTranslating = false
 	let volatilePending: { sessionId: string; index: number; text: string } | null = null
@@ -236,26 +236,33 @@ function createRunner(deps: Deps) {
 		}
 	}
 
+	/** Added: always Portuguese; null when translation is off or what is spoken is Portuguese already. */
+	function target() {
+		return liveTarget(deps.translation(), [deps.preference().modelOptions.lang, streamLocale])
+	}
+
 	function translate(sessionId: string, index: number, text: string) {
-		const settings = deps.translation()
 		// Only once the user turned translation on: it needs an AI connection, which a fresh install has not.
-		if (!settings.auto || !settings.live || !settings.targetLanguage.trim()) return
-		const language = settings.targetLanguage
-		updatePiece(sessionId, index, { translation: null, translationLanguage: language })
+		const language = target()
+		if (!language) return
+		const offline = engineOf(deps.translation()) === 'offline'
 		translations = translations.then(async () => {
 			if (snapshot.sessionId !== sessionId) return
 			try {
-				const translated =
-					engineOf(settings) === 'offline'
-						? await translateLivePiece(text, language, sessionId)
-						: await translateText(createClient(deps.preference().ai.connection), text, language)
-				updatePiece(sessionId, index, { translation: translated || text })
+				const translated = await translateLive(
+					text,
+					language,
+					heardSoFar(sessionId),
+					offline ? undefined : () => translateText(createClient(deps.preference().ai.connection), text, language),
+					() => updatePiece(sessionId, index, { translation: null, translationLanguage: language }),
+				)
+				if (translated !== null) updatePiece(sessionId, index, { translation: translated || text })
 			} catch (error) {
 				console.error('live translation failed:', error)
 				updatePiece(sessionId, index, { translation: undefined })
 				if (!translationErrorShown) {
 					translationErrorShown = true
-					toast.error(engineOf(settings) === 'offline' ? m.liveTranslationFailedOffline() : m.liveTranslationFailed(), {
+					toast.error(offline ? m.liveTranslationFailedOffline() : m.liveTranslationFailed(), {
 						position: 'bottom-center',
 						description: String(error instanceof Error ? error.message : error).slice(0, 200),
 					})
@@ -349,7 +356,7 @@ function createRunner(deps: Deps) {
 				return
 			}
 			update({ draft: { index: draft.index, offsetMs: draft.offsetMs, text } })
-			translateDraft(draft.sessionId, draft.index, text)
+			translateVolatile(draft.sessionId, draft.index, text)
 		} catch {
 			// A draft is only a preview of a preview: the piece will follow.
 		} finally {
@@ -357,19 +364,6 @@ function createRunner(deps: Deps) {
 			if (queue.length > 0) void run()
 			else window.setTimeout(requestDraft, 150)
 		}
-	}
-
-	/** Added: offline translation is quick enough to follow the draft too. */
-	function translateDraft(sessionId: string, index: number, text: string) {
-		const settings = deps.translation()
-		if (!settings.auto || !settings.live || !settings.targetLanguage.trim() || engineOf(settings) !== 'offline') return
-		void translateLivePiece(text, settings.targetLanguage, sessionId)
-			.then((translation) => {
-				if (snapshot.sessionId === sessionId && snapshot.draft?.index === index && snapshot.draft.text === text) {
-					update({ draft: { ...snapshot.draft, translation } })
-				}
-			})
-			.catch(() => {})
 	}
 
 	function streamPreference(): StreamPreference {
@@ -408,6 +402,7 @@ function createRunner(deps: Deps) {
 	/** Added: back to pieces for this session, when the stream failed before it said anything. */
 	function fallBackToPieces(sessionId: string) {
 		streaming = null
+		streamLocale = null
 		void stopStream(sessionId)
 		update({ engine: null, installing: false, draft: null })
 		requestDraft()
@@ -419,19 +414,17 @@ function createRunner(deps: Deps) {
 
 	/** Added: offline translation of the words being spoken, one at a time, always the newest. */
 	function translateVolatile(sessionId: string, index: number, text: string) {
-		const settings = deps.translation()
-		if (!settings.auto || !settings.live || !settings.targetLanguage.trim() || engineOf(settings) !== 'offline') return
+		const language = target()
+		if (!language || engineOf(deps.translation()) !== 'offline') return
 		if (volatileTranslating) {
 			volatilePending = { sessionId, index, text }
 			return
 		}
 		volatileTranslating = true
-		void translateLivePiece(text, settings.targetLanguage, sessionId)
+		void translateLive(text, language, heardSoFar(sessionId))
 			.then((translation) => {
 				const draft = snapshot.draft
-				if (snapshot.sessionId === sessionId && draft?.index === index) {
-					update({ draft: { ...draft, translation } })
-				}
+				if (translation !== null && snapshot.sessionId === sessionId && draft?.index === index) update({ draft: { ...draft, translation } })
 			})
 			.catch(() => {})
 			.finally(() => {
@@ -456,6 +449,7 @@ function createRunner(deps: Deps) {
 		if (snapshot.sessionId !== sessionId || streaming !== sessionId) return
 		switch (event.kind) {
 			case 'ready':
+				streamLocale = event.locale
 				update({ engine: event.engine, installing: false })
 				return
 			case 'installing':
@@ -505,6 +499,7 @@ function createRunner(deps: Deps) {
 			if (snapshot.sessionId === sessionId) return
 			queue = []
 			translationErrorShown = false
+			streamLocale = null
 			setFallingBehind(false)
 			const preference = deps.preference()
 			guard = createLanguageGuard([preference.modelOptions.lang, 'en', deps.translation().targetLanguage])
@@ -556,8 +551,11 @@ function createRunner(deps: Deps) {
 export function useLiveTranscriptService(controller: RecordingController, preference: Preference) {
 	const [settings] = useLiveTranscriptSettings()
 	const [translation] = useTranslationSettings()
+	// Added: a match is read from the live transcript, so it has one even when it is off in Settings.
+	const match = useMatchSession()
+	const enabled = settings.enabled || match.armed || (match.sessionId !== null && match.savedPath === null)
 	const refs = useRef({ preference, settings, translation })
-	refs.current = { preference, settings, translation }
+	refs.current = { preference, settings: { ...settings, enabled }, translation }
 	const runnerRef = useRef<ReturnType<typeof createRunner> | null>(null)
 	if (!runnerRef.current) {
 		runnerRef.current = createRunner({
@@ -568,8 +566,8 @@ export function useLiveTranscriptService(controller: RecordingController, prefer
 	}
 
 	useEffect(() => {
-		void invoke('set_live_preview', { enabled: settings.enabled }).catch((error) => console.error('set_live_preview failed:', error))
-	}, [settings.enabled])
+		void invoke('set_live_preview', { enabled }).catch((error) => console.error('set_live_preview failed:', error))
+	}, [enabled])
 
 	useEffect(() => {
 		const runner = runnerRef.current!
@@ -578,6 +576,7 @@ export function useLiveTranscriptService(controller: RecordingController, prefer
 			const { phase, sessionId } = controller.getSnapshot()
 			if (phase === 'recording' && sessionId && sessionId !== current) {
 				current = sessionId
+				beginMatch(sessionId)
 				runner.begin(sessionId)
 			} else if (phase !== 'recording' && current) {
 				runner.end(current)

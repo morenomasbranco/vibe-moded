@@ -64,9 +64,9 @@ export function useRecording(onBeforeStart: () => void) {
 		if (preference.homeTab === 'record') void loadAudioDevices().catch((error) => console.error('could not list audio devices:', error))
 	}, [preference.homeTab])
 
-	async function startRecord() {
+	async function startRecord(name?: string | null) {
 		onBeforeStart()
-		await controller.start('button', { name: recordingName })
+		return controller.start('button', { name: name || recordingName })
 	}
 
 	return {

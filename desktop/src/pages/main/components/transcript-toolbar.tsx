@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '~/components/ui/popover
 import { Spinner } from '~/components/ui/spinner'
 import { Switch } from '~/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '~/components/ui/tooltip'
+import { SoccerBall } from '~/icons/soccer-ball'
 import { cn } from '~/lib/style'
 import type { TextFormat } from '~/components/format-select'
 import type { Job } from '../hooks/use-transcribe-queue'
@@ -63,7 +64,9 @@ function ViewOptions({ options }: { options: TranscriptViewOptions }) {
 									onClick={() => options.setLines(lines.value)}
 									className={cn(
 										'flex-1 cursor-pointer rounded-full py-1 text-[12px] font-medium transition-colors duration-150',
-										options.lines === lines.value ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+										options.lines === lines.value
+											? 'bg-background text-foreground shadow-sm'
+											: 'text-muted-foreground hover:text-foreground',
 									)}>
 									{lines.label()}
 								</button>
@@ -228,6 +231,24 @@ function SummaryMenu({ job, tab, setTab }: { job: Job | null; tab: TranscriptTab
 	)
 }
 
+/** Added: a recorded match opens on its summary and chronicle; this goes to the transcript and back. */
+function MatchToggle({ job, tab, setTab }: { job: Job | null; tab: TranscriptTab; setTab: (tab: TranscriptTab) => void }) {
+	const { matches } = useSession()
+	if (!matches.of(job)) return null
+	const active = tab === 'match'
+	return (
+		<Button
+			variant={active ? 'secondary' : 'ghost'}
+			size="sm"
+			aria-pressed={active}
+			onClick={() => setTab(active ? 'transcript' : 'match')}
+			className="rounded-full px-3 text-[13px] font-medium">
+			<SoccerBall className="h-3.5 w-3.5" />
+			{m.matchTab()}
+		</Button>
+	)
+}
+
 export default function TranscriptToolbar({
 	job,
 	query,
@@ -386,6 +407,8 @@ export default function TranscriptToolbar({
 								className="rounded-full px-3 text-[13px] font-medium">
 								<Search className="h-3.5 w-3.5" />
 							</Button>
+
+							<MatchToggle job={job} tab={tab} setTab={setTab} />
 
 							<SummaryMenu job={job} tab={tab} setTab={setTab} />
 

@@ -10,6 +10,7 @@ import { readConfig, writeConfigNow } from '~/lib/config-store'
 import { dictationSession } from '~/lib/dictation-session'
 import { KEEP_AWAKE, startKeepAwake, stopKeepAwake } from '~/lib/keep-awake'
 import { useLiveTranscriptService } from '~/lib/live-transcript'
+import { saveMatchWith } from '~/lib/match/session'
 import { notify } from '~/lib/notify'
 import { ensureSystemAudioPermission } from '~/lib/permissions'
 import * as recorder from '~/lib/recorder'
@@ -84,9 +85,16 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
 			},
 			deviceFallback: warnDeviceFallback,
 			reportError: (message) => errorModalRef.current?.({ log: message, open: true }),
-			saveProject: (finish) => {
+			saveProject: async (finish) => {
 				const current = preferenceRef.current
-				return saveRecordingProject(finish, { projectsPath: current.projectsPath, language: current.modelOptions.lang, modelPath: current.modelPath })
+				const saved = await saveRecordingProject(finish, {
+					projectsPath: current.projectsPath,
+					language: current.modelOptions.lang,
+					modelPath: current.modelPath,
+				})
+				// Added: a recorded match goes with its project.
+				if (saved) await saveMatchWith(finish.sessionId, saved.recordPath)
+				return saved
 			},
 			sessionFolder: async (sessionId) => join(await appLocalDataDir(), 'recordings', sessionId),
 		}),
