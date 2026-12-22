@@ -12,6 +12,7 @@ import {
 	type Moment,
 	type Named,
 	other,
+	parried,
 	type PenaltyStory,
 	sameName,
 	saidOrShown,
@@ -170,6 +171,7 @@ export class Goals {
 		}
 		if (cue?.ownGoal && from === 'context') [side, from] = [null, null]
 		const draft = ledger.create('goal', moment, side, from)
+		ledger.guess(draft, at)
 		if (cue?.ownGoal) draft.event.ownGoal = true
 		this.story = { draft, since: at, restarted: false }
 		this.hint = null
@@ -181,11 +183,16 @@ export class Goals {
 		}
 		if (attempt && !cue?.ownGoal) {
 			draft.event.manner ??= attempt.event.manner
-			if (attempt.event.player) ledger.setPlayer(draft, { name: attempt.event.player, side: attempt.event.side, key: attempt.playerKey ?? '' }, 1)
+			if (attempt.event.player && attempt.event.outcome !== 'saved')
+				ledger.setPlayer(draft, { name: attempt.event.player, side: attempt.event.side, key: attempt.playerKey ?? '' }, 1)
 		}
 		if (cue) this.retell(this.story, cue, moment, side, from)
 		const { called } = ledger
-		if (called && draft.playerRank === 0 && !draft.event.ownGoal && at - called.at <= 5 * SECOND) ledger.setPlayer(draft, called.named, 1)
+		const recent = called && !ledger.stranger(called.named) && at - called.at <= (called.named.key.includes(':') ? 15 : 5) * SECOND
+		if (recent && draft.playerRank === 0 && !draft.event.ownGoal) {
+			if (draft.sideFrom === null || draft.sideFrom === 'context') ledger.setSide(draft, called.named.side, 'player')
+			ledger.setPlayer(draft, called.named, 1)
+		}
 		return draft
 	}
 
@@ -239,10 +246,11 @@ export class Goals {
 		const plain = cue !== null && cue.weight > 0
 		const assist = roles.assist ?? undefined
 		if (roles.scorer !== undefined) ledger.setPlayer(draft, ledger.person(sentence, roles.scorer, whose), roles.declared ? 4 : plain ? 3 : 2)
-		if (roles.named !== undefined) ledger.setPlayer(draft, ledger.person(sentence, roles.named, whose), 2)
-		if (roles.shooter !== undefined && roles.shooter !== assist && !draft.event.ownGoal)
+		const named = ledger.person(sentence, roles.named, whose)
+		if (named && !ledger.stranger(named)) ledger.setPlayer(draft, named, 2)
+		if (roles.shooter !== undefined && roles.shooter !== assist && !draft.event.ownGoal && !parried(sentence, cue))
 			ledger.setPlayer(draft, ledger.person(sentence, roles.shooter, whose), 1)
-		if (cue && draft.playerRank === 0 && !draft.event.ownGoal) {
+		if (cue && draft.playerRank === 0 && !draft.event.ownGoal && !parried(sentence, cue)) {
 			const last = [...sentence.touches].reverse().find((touch) => touch.at < cue.at && sentence.mentions[touch.mention].mark === 'P')
 			if (last && last.mention !== roles.crosser && last.mention !== assist && cue.at - last.at < 60)
 				ledger.setPlayer(draft, ledger.person(sentence, last.mention, whose), 1)

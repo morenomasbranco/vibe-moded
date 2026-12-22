@@ -314,6 +314,7 @@ export function analyseMatch(
 	const ledger = new Ledger(castOf(setup), removed, corrections.changed, added)
 	const match = new MatchReader(ledger, clock, ordered[0]?.offsetMs ?? 0)
 	for (const one of heard) match.read(one, clock)
+	ledger.settleGuess()
 
 	// Everything together, in the order it happened.
 	const placed: Placed[] = []

@@ -72,13 +72,21 @@ function belongings(text: string): ParsedSentence['belongs'] {
 
 /** Words the engine often gets wrong in a way that is always the same word. */
 function mend(text: string) {
-	return hearVar(text)
-		.replace(/\bauto golo\b/g, 'autogolo')
-		.replace(/\bamarel+o?\b/g, 'amarelo')
-		.replace(/\bequipe\b/g, 'equipa')
-		.replace(/\besp[a-z]*dores\b/g, 'espetadores')
-		.replace(/\bgols\b/g, 'golos')
+	return (
+		hearVar(text)
+			.replace(/\bauto golo\b/g, 'autogolo')
+			.replace(/\bamarel+o?\b/g, 'amarelo')
+			.replace(/\bequipe\b/g, 'equipa')
+			.replace(/\besp[a-z]*dores\b/g, 'espetadores')
+			.replace(/\bgols\b/g, 'golos')
+			// "Empatou o Braga", and "e é golo!" at the end of a move: neither can be anything else.
+			.replace(/\bempato (?=(?:o |a )?T\d)/g, 'empata ')
+			.replace(/\b(e|defende) a gol[o]?(?=$|[!,]| foi gol)/g, '$1 e golo')
+	)
 }
+
+/** "Fala o golo de Pavlidis e, na segunda parte, o golo de Pau Víctor": looking back, not a goal of either. */
+const TWO_GOALS = /\bgol[a-z]* d[eo] P\d+\b.*\bgol[a-z]* d[eo] P\d+/
 
 const SPARK =
 	/\d|\bg+o+l|autogol|marc|empat|igual|reduz|aument|ampli|dilat|alarg|revira|cambalh|bis|redes|dentro|entr|fren|falh|perdo|trem|conver|engan|propria|amarel|vermelh|expuls|rua|admoest|segundo|cart|remat|atir|dispar|cabec|chut|tiro|finaliz|bomba|bicicleta|livre|poste|trave|barra|ferro|defe|segur|agarr|encaix|cima|lado|fora|oportun|ocasi|perdid|isolad|cara|linha|canto|jogo|irregular|offside|impedimento|sai|substitu|alterac|troca|mex|lugar|rend|lanc|medic|assist|lesi|dores|chao|relva|maca|queixa|magoa|penal|castigo|var|monitor|imagens|anul|invalid|confirm|valid|conta|vale|nulo|espetador|pessoas|adept|comec|arranc|interval|final|fim|termin|acab|apit|bola|parte|prolong|hora|minuto|passa|vira|come[cs]/
@@ -107,10 +115,11 @@ function parseSentence(raw: string, plain: string, from: number, asked: boolean,
 	if (!names && !SPARK.test(text)) return sentence
 	if (ADVERT.test(text)) return { ...sentence, recap: true }
 	sentence.minute = /\d|hora/.test(text) ? minuteIn(text) : null
-	sentence.recap = ANOTHER_DAY.test(text)
+	const list = TWO_GOALS.test(text)
+	sentence.recap = list || ANOTHER_DAY.test(text)
 	sentence.clock = sentence.recap ? [] : clockCues(text, asked)
 	sentence.changing = CHANGING.test(text)
-	sentence.roles = rolesIn(text)
+	if (!list) sentence.roles = rolesIn(text)
 	if (!sentence.recap) sentence.scores = spokenScores(text)
 	const cues: Cue[] = [
 		...goalCues(text, asked, exclaimed),

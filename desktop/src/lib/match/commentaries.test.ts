@@ -10,6 +10,7 @@ import { type Commentary, inShort } from './fixtures/narration'
 import { radio } from './fixtures/radio'
 import { selecao } from './fixtures/selecao'
 import { semNomes } from './fixtures/semnomes'
+import { shouted } from './fixtures/shouted'
 import { taca } from './fixtures/taca'
 
 const TOLD = new Set(['goal', 'disallowedGoal', 'penaltyAwarded', 'penaltyMissed', 'yellowCard', 'redCard'])
@@ -133,6 +134,16 @@ describe('whole commentaries', () => {
 	it('asks for confirmation when half of the words were lost', () => {
 		const goals = analysed(misheard).events.filter((event) => /[gG]oal/.test(event.kind))
 		expect(goals.map(inShort)).toEqual(["23' goal home 1-0 ?", "68' goal away penalty 1-1 ?"])
+	})
+
+	it('follows the goals of a radio that shouts them', () => {
+		const { events, score } = analysed(shouted)
+		const goals = events.filter((event) => /[gG]oal/.test(event.kind))
+		expect(goals.map((event) => event.side)).toEqual(['home', 'away', 'home', 'away', 'home'])
+		expect(goals.map((event) => event.player ?? null)).toEqual([null, 'Pau Víctor', null, 'Ricardo Horta', null])
+		// Who scored was not heard: the user is asked.
+		expect(goals.map((event) => event.uncertain === true)).toEqual([true, true, true, false, true])
+		expect(score).toEqual({ home: 3, away: 2 })
 	})
 
 	it('hears the same match line by line as all at once', () => {

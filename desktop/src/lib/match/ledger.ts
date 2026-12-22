@@ -73,6 +73,11 @@ export interface Moment {
 /** From this many names on, a squad is the whole squad: nobody else plays. */
 const WHOLE_SQUAD = 16
 
+/** "Prestianni, defende o guarda-redes, golo!": it went in from somebody else's foot. */
+export function parried({ cues }: ParsedSentence, goal: Cue | null) {
+	return goal !== null && cues.some((cue) => cue.kind === 'shot' && cue.outcome === 'saved' && cue.at < goal.at)
+}
+
 export function sameName(a: string | null, b: string | null) {
 	if (a === null || b === null) return false
 	if (a === b) return true
@@ -93,6 +98,7 @@ export class Ledger {
 	fouler: { named: Named; at: number } | null = null
 	/** The last player whose name was all that was said: "Froholdt! Golo!". */
 	called: { named: Named; at: number } | null = null
+	private guessed: { draft: Draft; side: Side } | null = null
 	/** The last team named by itself, whatever was said of it. */
 	spokenOf: { side: Side; at: number } | null = null
 	/** Goals from before the recording, when it starts in the middle of a match. */
@@ -116,12 +122,18 @@ export class Ledger {
 		const team = this.onlyTeam(sentence)
 		if (team && !sentence.recap) this.spokenOf = { side: team, at }
 		const called = this.person(sentence, sentence.roles.named)
-		if (called) this.called = { named: called, at }
+		// "Ricardo! Ricardo! Rico! Golo!": what the shouting made of a name does not replace it.
+		if (called && !(this.stranger(called) && this.called && at - this.called.at <= 15_000)) this.called = { named: called, at }
 		for (const mention of sentence.mentions) if (mention.mark === 'N' && mention.people.length === 0) this.officials.add(mention.key)
 		for (const { player, team } of sentence.belongs) {
 			const [person, side] = [sentence.mentions[player], sentence.mentions[team]?.side]
 			if (person && side && person.people.length === 0) this.learn(person.key, side, 3)
 		}
+	}
+
+	/** A name in neither squad, when both were given: most likely a word misheard. */
+	stranger(named: Named | null) {
+		return named !== null && this.cast.players.home > 0 && this.cast.players.away > 0 && !named.key.includes(':')
 	}
 
 	learn(key: string | null, side: Side | null, weight = 1) {
@@ -293,6 +305,17 @@ export class Ledger {
 		draft.event.otherPlayer = null
 		draft.otherKey = null
 		draft.otherRank = 0
+	}
+
+	/** Nobody says yet whose the goal is: most likely the team they had just spoken of, if nothing better comes. */
+	guess(draft: Draft, at: number) {
+		this.settleGuess()
+		if (!draft.event.side && this.spokenOf && at - this.spokenOf.at <= 20_000) this.guessed = { draft, side: this.spokenOf.side }
+	}
+
+	settleGuess() {
+		if (this.guessed && !this.guessed.draft.event.side) this.setSide(this.guessed.draft, this.guessed.side, 'context')
+		this.guessed = null
 	}
 
 	setSide(draft: Draft, side: Side | null, from: SideSource) {
