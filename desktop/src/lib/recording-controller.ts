@@ -520,7 +520,10 @@ export function createRecordingController(deps: RecordingDeps) {
 		// report: a recording long enough to have had sound says which device to look at.
 		if (nothing) {
 			if (recordedMs < EMPTY_NOTICE_MIN_MS) return
-			deps.toast.error(onlySystem ? m.recordingSystemSilentTitle() : m.recordingMicSilentTitle(), { description: m.recordingAllSilentBody(), duration: 15_000 })
+			deps.toast.error(onlySystem ? m.recordingSystemSilentTitle() : m.recordingMicSilentTitle(), {
+				description: m.recordingAllSilentBody(),
+				duration: 15_000,
+			})
 			return
 		}
 		deps.toast.error(m.error(), { description: text })
