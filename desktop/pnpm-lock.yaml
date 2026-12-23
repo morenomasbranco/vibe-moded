@@ -137,6 +137,9 @@ importers:
       next-themes:
         specifier: ^0.4.6
         version: 0.4.6(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      pdfjs-dist:
+        specifier: ^6.2.108
+        version: 6.2.108
       react:
         specifier: ^19.2.4
         version: 19.2.4
@@ -219,9 +222,6 @@ importers:
       npm-check-updates:
         specifier: ^19.3.2
         version: 19.3.2
-      pdfjs-dist:
-        specifier: ^6.2.108
-        version: 6.2.108
       postcss:
         specifier: ^8.5.6
         version: 8.5.6

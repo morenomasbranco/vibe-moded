@@ -2,7 +2,7 @@ import { useId, useState, type ComponentProps } from 'react'
 import { Input } from '~/components/ui/input'
 import { Popover, PopoverAnchor, PopoverContent } from '~/components/ui/popover'
 import { cn } from '~/lib/style'
-import { nameKey } from './squad'
+import { nameKey } from '~/lib/match/squad'
 
 const SHOWN = 6
 

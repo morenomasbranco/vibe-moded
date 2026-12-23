@@ -15,15 +15,21 @@ export type Side = 'home' | 'away'
 export interface MatchTeam {
 	/** As the user typed it: "Benfica", "SL Benfica", "FC Porto B". Empty when not given. */
 	name: string
-	/** The names in the squad, one each, when the user gave them: the surest way to know who is whose. */
+	/** The eleven, or the whole squad, one name each: the surest way to know who is whose. */
 	players: string[]
+	/** The substitutes, when they were given apart. */
+	bench?: string[]
 }
+
+export type OfficialRole = 'referee' | 'assistant1' | 'assistant2' | 'fourth' | 'var' | 'avar'
+export type MatchOfficials = Partial<Record<OfficialRole, string>>
 
 export interface MatchSetup {
 	home: MatchTeam
 	away: MatchTeam
 	competition: string
 	stadium: string
+	officials?: MatchOfficials
 }
 
 /** One settled line of the narration, in Portuguese. */

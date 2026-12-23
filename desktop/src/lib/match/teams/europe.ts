@@ -80,7 +80,7 @@ export const EUROPE: TeamGroup[] = [
 		people: 'italianos',
 		rows: [
 			['Juventus', 'a', 'juve, juventus fc', 'juventos, velha senhora, vecchia signora', 'bianconeri', '', 'Allianz Stadium', 'Turim'],
-			['Inter', 'o', 'inter milao, inter de milao, internazionale, inter milan, fc internazionale', '', 'nerazzurri*', '', 'San Siro', 'Milão'],
+			['Inter', 'o', 'inter milao, inter de milao, internazionale, inter milan, fc internazionale, fc internazionale milano, internazionale milano', '', 'nerazzurri*', '', 'San Siro', 'Milão'],
 			['AC Milan', 'o', 'milan, ac milao, milao', '', 'rossoneri', '', 'San Siro', 'Milão'],
 			['Nápoles', 'o', 'napoli, ssc napoli', '', 'napolitanos, partenopei', '', 'Estádio Diego Armando Maradona', 'Nápoles'],
 			['Roma', 'a', 'as roma', '', 'giallorossi, romanos*', '', 'Estádio Olímpico de Roma', 'Roma'],

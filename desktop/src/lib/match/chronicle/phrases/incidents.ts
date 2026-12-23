@@ -109,6 +109,8 @@ export const RED_CARD = [
 	'Expulsão {no T}‹, {min}›. Restavam {jogadores}.',
 	'‹{min}, ›<o árbitro|a equipa de arbitragem> mostrou um cartão vermelho.',
 	'{P} viu o cartão vermelho‹ {min}› e saiu mais cedo.',
+	'{arbitro} puxou do vermelho‹ {min}› e {P} deixou {o T} com {jogadores} em campo.',
+	'‹{min}, ›{arbitro} mandou {P} para o balneário. {o T} [ficou|ficaram] com {jogadores}.',
 ]
 
 /** Shown only after the pictures were seen. */

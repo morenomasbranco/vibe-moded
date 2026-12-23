@@ -5,7 +5,7 @@
 import type { MatchEvent, Side } from '../types'
 import { joinNames, numberWord } from './grammar'
 import * as play from './phrases/play'
-import { addIfRoom, type Context } from './paragraphs'
+import { addIfRoom, refereeValue, type Context } from './paragraphs'
 import { elapsed, rivalOf, samePlayer, weightOf, type UnitOf } from './story'
 import type { Values } from './template'
 import { flag, menValues, minuteValues, sceneOf, spectators, standing } from './values'
@@ -151,6 +151,7 @@ export function writeSpell(draft: Draft, unit: UnitOf<'spell'>, context: Context
 	if (overviewFirst) addOverview()
 
 	let previous: Beat | null = null
+	let refereeNamed = false
 	for (let at = 0; at < chosen.length; at++) {
 		const beat = chosen[at]
 		const next = chosen[at + 1]
@@ -159,6 +160,7 @@ export function writeSpell(draft: Draft, unit: UnitOf<'spell'>, context: Context
 			...minuteValues(beat.event),
 			...menValues(unit.state, beat.side, cast.women),
 			...standing(unit.state, beat.side),
+			...(refereeNamed ? {} : refereeValue(context)),
 			...beat.values,
 		}
 		// "Logo ao minuto 3… logo aos 4 minutos".
@@ -202,7 +204,10 @@ export function writeSpell(draft: Draft, unit: UnitOf<'spell'>, context: Context
 		// Said again by the same player: the phrase that knows it, if there is one left.
 		const rendered = (values.again ? pick(['again']) : null) ?? pick([])
 		if (rendered) draft.heard(prefix)
-		if (addIfRoom(draft, rendered)) previous = beat
+		if (addIfRoom(draft, rendered)) {
+			previous = beat
+			refereeNamed ||= rendered?.told.has('arbitro') ?? false
+		}
 	}
 	if (!overviewFirst && draft.length < 3) addOverview()
 	const publico = spectators(unit.attendance)

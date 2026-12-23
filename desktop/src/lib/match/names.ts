@@ -14,7 +14,7 @@ import { EUROPE } from './teams/europe'
 import { PORTUGAL } from './teams/portugal'
 import { COUNTRIES, WORLD_CLUBS } from './teams/world'
 import type { Word } from './text'
-import type { MatchSetup, Side } from './types'
+import type { MatchSetup, MatchTeam, Side } from './types'
 import { COMMON, GROUNDS, isVerb, NOT_PLAYING, PARTICLES, PROPER } from './vocabulary'
 
 export interface Person {
@@ -62,6 +62,13 @@ interface Variant {
 	person: Person
 }
 
+interface Official {
+	words: string[]
+	sound: string
+	/** More than the surname, which may be a player's too. */
+	full: boolean
+}
+
 interface HeardTeam {
 	side: Side
 	distance: number
@@ -74,6 +81,8 @@ export interface Cast {
 	/** What the two teams are called, by sound: matched loosely, which is safe for two names only. */
 	teamSounds: { sound: string; side: Side }[]
 	players: Record<Side, number>
+	/** Who referees: people who are named often and never play. */
+	officials: Official[]
 	heardNames: Map<string, Variant[] | null>
 	heardTeams: Map<string, HeardTeam | null>
 }
@@ -115,6 +124,22 @@ function variantsOf(person: Person): Variant[] {
 	return variants
 }
 
+/** "João Pedro Pinheiro" → the whole name, "João Pinheiro", "Pedro Pinheiro" and "Pinheiro". */
+function officialNames(name: string): Official[] {
+	const words = plainName(bareName(name)).split(' ').filter(Boolean)
+	if (words.length === 0) return []
+	const forms = [words, [words[0], words[words.length - 1]], words.slice(-2)].filter((form) => form.length > 1)
+	const unique = forms.filter((form, at) => forms.findIndex((other) => other.join(' ') === form.join(' ')) === at)
+	const surname = words[words.length - 1]
+	return [
+		...unique.map((form) => ({ words: form, sound: soundOf(form.join('')), full: true })),
+		...(surname.length > 3 && !COMMON.has(surname) ? [{ words: [surname], sound: soundOf(surname), full: false }] : []),
+	]
+}
+
+/** Everybody a team can put on the pitch. */
+export const squadOf = (team: MatchTeam) => [...team.players, ...(team.bench ?? [])]
+
 /** "Estádio da Luz" → "luz"; null for one that is named after somebody. */
 function groundName(stadium: string) {
 	const match = /^(?:estadio|parque|campo) (?:do|da|de|dos|das) ((?!municipal|jogos)[a-z ]+)$/.exec(plainName(stadium))
@@ -154,6 +179,7 @@ function buildCast(setup: MatchSetup): Cast {
 		variants: [],
 		teamSounds: [],
 		players: { home: 0, away: 0 },
+		officials: Object.values(setup.officials ?? {}).flatMap(officialNames),
 		heardNames: new Map(),
 		heardTeams: new Map(),
 	}
@@ -211,7 +237,7 @@ function buildCast(setup: MatchSetup): Cast {
 	for (const other of otherTeams(new Set([profiles.home.name, profiles.away.name]))) put(other)
 	for (const list of cast.fixed.values()) list.sort((a, b) => b.words.length - a.words.length)
 	for (const side of SIDES) {
-		for (const name of setup[side].players) {
+		for (const name of squadOf(setup[side])) {
 			const variants = variantsOf({ name: name.trim(), side })
 			if (variants.length > 0) cast.players[side] += 1
 			for (const variant of variants) {
@@ -229,7 +255,8 @@ function buildCast(setup: MatchSetup): Cast {
 let lastCast: { key: string; cast: Cast } | null = null
 
 export function setupKey(setup: MatchSetup) {
-	return JSON.stringify([setup.home.name, setup.home.players, setup.away.name, setup.away.players, setup.stadium])
+	const officials = Object.values(setup.officials ?? {})
+	return JSON.stringify([setup.home.name, squadOf(setup.home), setup.away.name, squadOf(setup.away), setup.stadium, officials])
 }
 
 export function castOf(setup: MatchSetup): Cast {
@@ -355,6 +382,19 @@ function personAt(cast: Cast, words: Word[], at: number, room: number): Found | 
 		if (found && found.length > 0) return { length, people: found.map((variant) => variant.person) }
 	}
 	return null
+}
+
+/** How many words from here on name one of the officials. */
+function officialAt(cast: Cast, words: Word[], at: number, full: boolean): number {
+	if (!words[at].capital) return 0
+	for (const official of cast.officials) {
+		const some = words.slice(at, at + official.words.length)
+		if (official.full !== full || some.length < official.words.length || !some.every((word) => word.capital || PARTICLES.has(word.plain))) continue
+		if (some.every((word, step) => word.plain === official.words[step])) return some.length
+		const limit = nameTolerance(official.sound.length)
+		if (full && soundDistance(soundOf(some.map((word) => word.raw).join('')), official.sound, limit) <= limit) return some.length
+	}
+	return 0
 }
 
 function nextTo(words: Word[], at: number, step: number): Word | null {
@@ -492,6 +532,11 @@ export function markUp(raw: string, words: Word[], cast: Cast, cased: boolean, f
 		}
 		const fixed = fixedAt(cast, words, at, cased)
 		const person = fixed?.mark === 'T' ? null : personAt(cast, words, at, words.length - at)
+		const official = fixed?.mark === 'T' ? 0 : officialAt(cast, words, at, true) || (person || fixed ? 0 : officialAt(cast, words, at, false))
+		if (official > (person?.length ?? 0)) {
+			mention('N', official, null, [])
+			continue
+		}
 		if (person && person.length >= (fixed?.words.length ?? 0)) {
 			let length = person.length
 			// "Samu Omorodion", when the squad only says "Samu".

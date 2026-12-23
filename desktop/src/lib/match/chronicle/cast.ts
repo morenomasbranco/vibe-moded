@@ -8,7 +8,7 @@ import type { TeamNames } from './writer'
 export interface Cast {
 	teams: Record<Side, TeamNames>
 	women: boolean
-	/** {estadio}, {curto}, {jogo}, {jogoda}, {final}, {dafinal}, {casa}, {liga}. */
+	/** {estadio}, {curto}, {jogo}, {jogoda}, {final}, {dafinal}, {casa}, {liga}, {arbitro}. */
 	values: Values
 	/** "Águia", for the title. */
 	animals: Record<Side, string | null>
@@ -87,11 +87,18 @@ export function castOf(setup: MatchSetup): Cast {
 			casa: neutral ? null : 'sim',
 			liga: league ? 'sim' : null,
 			women: women ? 'sim' : null,
+			arbitro: refereeName(setup.officials?.referee),
 			nomeH: headlineName(teams.home),
 			nomeA: headlineName(teams.away),
 		},
 		animals: { home: ANIMALS[profiles.home.name] ?? null, away: ANIMALS[profiles.away.name] ?? null },
 	}
+}
+
+/** "João Pedro da Silva Pinheiro" is João Pinheiro to everybody. */
+function refereeName(name = '') {
+	const words = name.trim().split(/\s+/).filter(Boolean)
+	return words.length > 3 ? `${words[0]} ${words[words.length - 1]}` : words.join(' ') || null
 }
 
 export const headlineName = ({ name }: TeamNames) => name.text.replace(/^equipa/u, 'Equipa')

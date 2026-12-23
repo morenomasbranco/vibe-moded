@@ -31,8 +31,8 @@ export function nameKey(name: string) {
 		.trim()
 }
 
-/** "10. Kökçü - MC" → "Kökçü"; null when there is no name in it. */
-function playerName(piece: string): string | null {
+/** "10. Kökçü - MC" → "Kökçü"; null when there is no name in it. More words than `longest` are a sentence. */
+export function playerName(piece: string, longest = 6): string | null {
 	let name = piece
 		.replace(/["“”«»]/g, '')
 		// Shirt numbers, minutes and bullets around the name.
@@ -49,8 +49,7 @@ function playerName(piece: string): string | null {
 	if (words.length > 1 && isCode(words[words.length - 1]) && !isCapitals(words.slice(0, -1).join(' '))) words.pop()
 	name = words.join(' ').replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '')
 	if (!hasLetters(name) || POSITIONS.has(name)) return null
-	// A sentence is not a name.
-	return words.length > 6 ? null : name
+	return words.length > longest ? null : name
 }
 
 export function parseSquad(text: string): string[] {
