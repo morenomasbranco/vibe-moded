@@ -268,8 +268,16 @@ describe('quitting waits for the real result', () => {
 		await failing.controller.start('button')
 		const failed = failing.controller.stopAndSave()
 		await failing.flush()
-		failing.emit().onError?.({ sessionId: null, message: 'Recording stopped without any captured audio' })
+		failing.emit().onError?.({ sessionId: null, message: 'The audio device failed' })
 		expect(await failed).toBe(false)
+
+		// Stopped before any sound: there is nothing to save, so nothing keeps the app from quitting.
+		const empty = harness()
+		await empty.controller.start('button')
+		const quitting = empty.controller.stopAndSave()
+		await empty.flush()
+		empty.emit().onError?.({ sessionId: null, message: 'Recording stopped without any captured audio' })
+		expect(await quitting).toBe(true)
 
 		const saving = harness()
 		await saving.controller.start('button')

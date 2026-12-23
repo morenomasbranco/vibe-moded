@@ -177,6 +177,7 @@ const CHANCE = [
 	/P\d+ nao (?:consegue|conseguiu|chega a|chegou a) (?:finalizar|rematar|desviar|encostar|emendar)\b/,
 	/\bincrivel (?:falhanco|falha)|\bfalhanco\b|\bcomo e que (?:isto|a bola|esta bola) nao (?:entra|entrou|foi)|\btira(?:da)?(?: [a-zP0-9]+){0,3} (?:em cima d[ea]|sobre a) linha/,
 ]
+const MISSED = /\b(?:nao (?:consegu|cheg|entr|foi)|falh|desperdic|perdida)/
 const CHANCE_NOT = /\b(?:nao|nem|sem|poucas|nenhuma|a|foi a|teve a|tiveram|criou|criaram|primeira parte|ja teve|teve|houve|pode ser|mais uma) $/
 const CHANCE_PLAYER = [
 	rule(
@@ -275,6 +276,7 @@ export function shotCues(text: string, roles: Roles, asked: boolean): Cue[] {
 			at: match.index,
 			weight: index === 3 ? 1 : 2,
 			player: firstMark(text, CHANCE_PLAYER) ?? roles.shooter,
+			missed: MISSED.test(match[0]) || undefined,
 			team,
 			against,
 			outcome,

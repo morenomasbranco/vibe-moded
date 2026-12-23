@@ -164,7 +164,7 @@ export class Goals {
 		if (penalty && !side && penalty.draft.event.side) [side, from] = [penalty.draft.event.side, penalty.draft.sideFrom === 'context' ? 'context' : 'player']
 		if (penalty && side && penalty.draft.sideFrom === 'context') ledger.setSide(penalty.draft, side, from)
 		const attempt = this.attempt.take(at, side)
-		if (!side && attempt?.event.side) [side, from] = [attempt.event.side, attempt.sideFrom === 'context' ? 'context' : 'player']
+		if (!side && attempt?.event.side) [side, from] = [attempt.event.side, attempt.sideFrom === 'context' || at - attempt.toldAt > 12 * SECOND ? 'context' : 'player']
 		if (!side) {
 			const attacking = ledger.attacking(at, 12 * SECOND)
 			if (attacking) [side, from] = [attacking, 'context']
@@ -618,7 +618,7 @@ export class Goals {
 			}
 			return
 		}
-		if (recent && recent.draft.sideFrom === 'context' && !readings.some((score) => is(score, now))) {
+		if (recent && ledger.lent(recent.draft) && !readings.some((score) => is(score, now))) {
 			const sides = rises(ledger.score(at, true, recent.draft))
 			if (sides.length === 1 && sides[0] !== recent.draft.event.side) {
 				recent.draft.event.side = null

@@ -49,6 +49,8 @@ export interface Cue {
 	rival?: number
 	manner?: Manner
 	outcome?: ShotOutcome
+	/** "Não conseguiu finalizar", "que perdida": it is over, and it was no goal. */
+	missed?: boolean
 	ownGoal?: boolean
 	secondYellow?: boolean
 	/** Which decision a review confirmed or changed. */
