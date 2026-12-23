@@ -124,6 +124,11 @@ export interface RecordingDeps {
 /** How often the recorder is asked whether it is still working on the recording being saved. */
 export const SAVING_WATCHDOG_MS = 3000
 
+/** Added: the recorder's word for a recording in which no source delivered a single sample. */
+const NO_AUDIO = /without any captured audio/i
+/** Added: an empty recording shorter than this was only started and stopped; it ends without a word. */
+export const EMPTY_NOTICE_MIN_MS = 3000
+
 const IDLE: Omit<RecordingSnapshot, 'panelVisible'> = { phase: 'idle', sessionId: null, origin: null, sources: [] }
 
 function errorText(error: unknown) {
@@ -494,18 +499,28 @@ export function createRecordingController(deps: RecordingDeps) {
 			return
 		}
 		const text = event.message || m.error()
+		const nothing = NO_AUDIO.test(text)
+		const [recordedMs, onlySystem] = [levels.elapsedMs, snapshot.sources.length > 0 && snapshot.sources.every((source) => source.role === 'system')]
 		if (snapshot.phase !== 'idle' && !isCurrent(sessionId)) {
 			// Some other session's failure: say it, and leave the recording on screen alone.
 			deps.toast.error(m.error(), { description: text })
 			return
 		}
 		if (sessionId) finished.add(sessionId)
-		liveOutcome = false
+		// Nothing was recorded, so nothing was lost: quitting may go on.
+		liveOutcome = nothing && recordedMs < EMPTY_NOTICE_MIN_MS
 		reset()
 		// A finish that failed with the captures still on disk (a full disk, a broken ffmpeg) is
 		// not a bug to report: say that the audio is safe and where. It is recovered at next launch.
 		if (sessionId && /captured audio is kept in/i.test(text)) {
 			void keptAfterFailure(sessionId, /No space left on device|os error (28|112)\b/.test(text))
+			return
+		}
+		// Added: Stop pressed before any sound came in is not a failure, and nothing here is a bug to
+		// report: a recording long enough to have had sound says which device to look at.
+		if (nothing) {
+			if (recordedMs < EMPTY_NOTICE_MIN_MS) return
+			deps.toast.error(onlySystem ? m.recordingSystemSilentTitle() : m.recordingMicSilentTitle(), { description: m.recordingAllSilentBody(), duration: 15_000 })
 			return
 		}
 		deps.toast.error(m.error(), { description: text })

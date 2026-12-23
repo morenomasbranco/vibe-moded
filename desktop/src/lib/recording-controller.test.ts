@@ -95,10 +95,31 @@ describe('recording state machine', () => {
 
 	it('releases keep-awake on a capture error', async () => {
 		await h.controller.start('shortcut')
-		h.emit().onError?.({ sessionId: null, message: 'Recording stopped without any captured audio' })
+		h.emit().onError?.({ sessionId: null, message: 'The audio device failed' })
 		expect(h.controller.getSnapshot().phase).toBe('idle')
 		expect(h.holds()).toBe(0)
-		expect(h.reportError).toHaveBeenCalledWith('Recording stopped without any captured audio')
+		expect(h.reportError).toHaveBeenCalledWith('The audio device failed')
+	})
+
+	it('goes back without a word when Stop comes before any sound', async () => {
+		await h.controller.start('button')
+		h.emit().onStatus?.({ sessionId: 's1', elapsedMs: 900, sources: [live('mic', mic.name)] })
+		await h.controller.stop()
+		h.emit().onError?.({ sessionId: 's1', message: 'Recording stopped without any captured audio' })
+		expect(h.controller.getSnapshot().phase).toBe('idle')
+		expect(h.holds()).toBe(0)
+		expect(h.reportError).not.toHaveBeenCalled()
+		expect(h.toast.error).not.toHaveBeenCalled()
+	})
+
+	it('says which device was silent when a longer recording holds nothing, and never calls it a bug', async () => {
+		await h.controller.start('button')
+		h.emit().onStatus?.({ sessionId: 's1', elapsedMs: 60_000, sources: [live('mic', mic.name)] })
+		await h.controller.stop()
+		h.emit().onError?.({ sessionId: 's1', message: 'Recording stopped without any captured audio' })
+		expect(h.reportError).not.toHaveBeenCalled()
+		expect(h.toast.error).toHaveBeenCalledTimes(1)
+		expect(h.toast.error).toHaveBeenCalledWith('The microphone captured no sound', expect.objectContaining({ duration: 15_000 }))
 	})
 
 	it('releases keep-awake when the project cannot be saved, and keeps the raw captures', async () => {
