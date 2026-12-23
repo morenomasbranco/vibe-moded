@@ -29,6 +29,8 @@ export interface Draft {
 	dropped: boolean
 	/** The user said it did not happen: kept, so that its retelling is known for what it is. */
 	removed: boolean
+	/** A chance that was told as missed: the goal that follows is another move. */
+	missed?: boolean
 	patch?: EventPatch
 }
 
@@ -316,6 +318,11 @@ export class Ledger {
 	settleGuess() {
 		if (this.guessed && !this.guessed.draft.event.side) this.setSide(this.guessed.draft, this.guessed.side, 'context')
 		this.guessed = null
+	}
+
+	/** Whose it is comes from what was going on, or from the shot before it, and not from its own words. */
+	lent(draft: Draft) {
+		return draft.sideFrom === 'context' || (draft.sideFrom === 'player' && draft.playerRank < 2)
 	}
 
 	setSide(draft: Draft, side: Side | null, from: SideSource) {

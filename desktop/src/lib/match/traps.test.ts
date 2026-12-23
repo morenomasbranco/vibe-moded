@@ -245,6 +245,18 @@ describe('a shot nobody calls one', () => {
 	})
 })
 
+describe('a goal soon after a move of the other team', () => {
+	it('is not of whoever has just missed', () => {
+		const told = events('Trincão não conseguiu finalizar bem.', '[10:26] Olha o livre, bateu e é golo!', '[10:34] Um a zero para o Benfica.', '[10:38] Marca Pavlidis.')
+		expect(told).toEqual(['chance away Trincão', 'goal home Pavlidis 1-0'])
+	})
+
+	it('goes to the team the score says', () => {
+		const told = events('Trincão remata!', '[10:09] Golo!', '[10:16] Um a zero para o Benfica.')
+		expect(told.filter((event) => event.startsWith('goal'))).toEqual(['goal home 1-0'])
+	})
+})
+
 describe('who scored', () => {
 	it.each([
 		['Trincão passa por Dahl, passa por Otamendi, remata, golo! Golo do Sporting!', 'goal away Trincão 0-1'],

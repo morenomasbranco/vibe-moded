@@ -71,7 +71,7 @@ export class Play {
 			return draft
 		}
 		this.attempt = null
-		if (attempt.draft.event.outcome) return null
+		if (attempt.draft.event.outcome || attempt.draft.missed) return null
 		attempt.draft.dropped = true
 		return attempt.draft
 	}
@@ -164,6 +164,7 @@ export class Play {
 		ledger.setPlayer(draft, player, 2)
 		draft.event.outcome ??= cue.outcome
 		draft.event.manner ??= cue.manner
+		if (cue.missed) draft.missed = true
 		if (draft.event.outcome === 'saved' && keeper) {
 			ledger.setOther(draft, keeper, 2, draft.event.side ? other(draft.event.side) : null)
 			if (!keeper.side && draft.event.side && draft.sideFrom !== 'context') ledger.learn(keeper.key, other(draft.event.side))
