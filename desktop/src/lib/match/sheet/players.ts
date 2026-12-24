@@ -7,6 +7,8 @@ import { nameKey } from '../squad'
 import { labelOf, type LabelKey } from './labels'
 import { fold, middle, overlap, type Cell, type Row } from './layout'
 import { isKnownTeam, playerOf, teamOf } from './names'
+import { joinPages } from './pages'
+import { shirtOf, splitNumbers } from './shirts'
 
 export interface SheetSquad {
 	players: string[]
@@ -39,42 +41,10 @@ interface Block {
 	team: string | null
 }
 
-const SHIRT = /^(?:#|n\.?[º°o] ?)?(\d{1,2})\.?$/i
-const NUMBER_FIRST = /^(?:#|n\.?[º°o] ?)?(\d{1,2})(?:[.)]| ?[-–])? +(?=\p{L})/iu
-const NUMBER_LAST = /(?<=\p{L}\)?) +[(#]?(\d{1,2})\)?$/u
 /** The heading of the column with the name on the shirt, beside another with the whole name. */
 const KNOWN_AS =
 	/^(?:nome (?:desportivo|(?:na |da )?camisola|de guerra|abreviado|curto)|camisola nome|alcunha|conhecid[oa] (?:por|como)|shirt name|known as|short name|apelido desportivo)$/
 const LAST_NAME = /^(?:apelidos?|ultimo nome|surname|last name|family name)$/
-
-/** "10 Kökçü" and "Kökçü 10" are a number and a name, however close they stand. */
-function splitNumbers(row: Row): Cell[] {
-	return row.cells.flatMap((cell) => {
-		const width = (cell.x1 - cell.x0) / cell.text.length
-		const first = NUMBER_FIRST.exec(cell.text)
-		if (first) {
-			const at = cell.x0 + first[0].length * width
-			return [
-				{ ...cell, text: first[1], x1: cell.x0 + first[1].length * width },
-				{ ...cell, text: cell.text.slice(first[0].length), x0: at },
-			]
-		}
-		const last = NUMBER_LAST.exec(cell.text)
-		if (last) {
-			const at = cell.x0 + last.index * width
-			return [
-				{ ...cell, text: cell.text.slice(0, last.index), x1: at },
-				{ ...cell, text: last[1], x0: cell.x1 - last[1].length * width },
-			]
-		}
-		return [cell]
-	})
-}
-
-const shirtOf = (cell: Cell) => {
-	const number = Number(SHIRT.exec(cell.text)?.[1] ?? 0)
-	return number > 0 ? number : null
-}
 
 const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0
 
@@ -139,6 +109,14 @@ function chooseNames(rows: Cell[][], names: Cell[][], first: number): (string | 
 		})
 	}
 	const shortest = own[words.indexOf(Math.min(...words))]
+	// "10 Kökçü   Gyökeres": the name on the shirt is part of the whole one, or it is somebody else.
+	const partly = names.filter((_, index) => {
+		const [whole, short] = [own[0][index], (shortest === own[0] ? own[1] : shortest)[index]].map(
+			(cell) => new Set(fold(cell?.text ?? '').match(/\p{L}{3,}/gu)),
+		)
+		return [...short].some((word) => whole.has(word))
+	})
+	if (partly.length < names.length / 3) return alone
 	return shortest.map((cell, index) => (cell && playerOf(cell.text)) ?? alone[index])
 }
 
@@ -231,8 +209,13 @@ function blocksOf(column: Column, columns: Column[], headings: Heading[]): Block
 		last = entry
 		if (!again) blocks[blocks.length - 1].entries.push(entry)
 	}
-	return blocks.filter(({ entries }) => entries.length > 0)
+	// A name or two before the eleven: the drawing of the pitch above it.
+	const eleven = blocks.findIndex(({ role }) => role === 'starters')
+	return blocks.filter(({ entries }, at) => entries.length > (at < eleven ? 2 : 0))
 }
+
+const lastWord = ({ name }: Entry) => nameKey(name).split(' ').pop()
+const sameEntry = (a: Entry, b: Entry) => nameKey(a.name) === nameKey(b.name) || (a.number === b.number && lastWord(a) === lastWord(b))
 
 class Squad {
 	readonly starters: Entry[] = []
@@ -278,7 +261,8 @@ class Squad {
 }
 
 /** The two squads, in the order of the paper: left to right, or one after the other. */
-export function squadsOf(all: Row[]): SheetSquad[] {
+export function squadsOf(sheet: Row[]): SheetSquad[] {
+	const all = joinPages(sheet)
 	const rows = all.map(splitNumbers)
 	const teams: Squad[] = []
 	const team = (at: number) => (teams[at] ??= new Squad())
@@ -291,12 +275,10 @@ export function squadsOf(all: Row[]): SheetSquad[] {
 		const written = Math.max(0, ...columns.filter(({ entries }) => entries.length === longest).map(sizeOfText))
 		columns = columns.filter((column) => {
 			if (sizeOfText(column) < 0.7 * written) return false
-			const others = new Set(
-				columns
-					.filter((other) => other !== column && other.entries.length > column.entries.length)
-					.flatMap(({ entries }) => entries.map(({ name }) => nameKey(name))),
-			)
-			return column.entries.length === longest || column.entries.filter(({ name }) => others.has(nameKey(name))).length < column.entries.length / 2
+			const others = columns.filter((other) => other !== column && other.entries.length > column.entries.length).flatMap(({ entries }) => entries)
+			// "6 Abbey" on the drawing of the pitch, "6 Abbey N." in the list.
+			const again = column.entries.filter((entry) => others.some((other) => sameEntry(entry, other)))
+			return column.entries.length === longest || again.length < column.entries.length / 2
 		})
 		if (longest < 5) continue
 		const headings = headingsOf(all, new Set(columns.flatMap(({ entries }) => entries.map(({ row }) => row))))

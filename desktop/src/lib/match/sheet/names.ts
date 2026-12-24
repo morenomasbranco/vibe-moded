@@ -41,7 +41,8 @@ export function playerOf(text: string): string | null {
 		.replace(/\s+(?:C|c|K|T|S|GK|GR|CAP|Cap\.?|VC|U21|U23)\s*$/u, '')
 		.replace(/\s+/g, ' ')
 		.trim()
-	if (!/^[\p{L}'’]/u.test(bare) || /[\d:;!?@%&_=/]/.test(bare)) return null
+	// "Gustavo…" is a name cut short, under a little shirt.
+	if (!/^[\p{L}'’]/u.test(bare) || /[\d:;!?@%&_=/…]|\.\.\./.test(bare)) return null
 	// Beside a shirt number, all the names somebody has are still a name.
 	const name = playerName(bare, 10)
 	return name && /\p{Lu}/u.test(name) ? properName(name) : null

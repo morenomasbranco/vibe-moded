@@ -2,7 +2,7 @@
 import { plainName, teamProfile } from '../teams'
 import type { MatchOfficials, OfficialRole } from '../types'
 import { isPersonName, partsOf, type LabelKey, type Part } from './labels'
-import { cleanText, fold, middle, overlap, type Row } from './layout'
+import { cleanText, fold, middle, overlap, type Cell, type Row } from './layout'
 import { bareTeam, isKnownTeam, officialOf, sameTeam } from './names'
 
 /** The parts of a sheet in the order of the paper, with what each label introduces. */
@@ -148,12 +148,16 @@ export class Facts {
 		// "Liga Portugal Betclic - Ronda 15".
 		let beside: string | null = null
 		if (!name) {
-			for (const { text } of this.rows.flat()) {
+			const named = this.rows.flat().flatMap(({ text }) => {
 				const match = text.length < 90 ? COMPETITION.exec(fold(text)) : null
-				if (match) beside = stageOf(text, false)
-				if (match) name = inPortuguese(text, text.slice(match.index).split(/\s+[-–|•·]\s+|\s*[,;(]/)[0])
-				if (name) break
-			}
+				const found = match && inPortuguese(text, text.slice(match.index).split(/\s+[-–|•·]\s+|\s*[,;(]/)[0])
+				return found ? [{ name: found, stage: stageOf(text, false) }] : []
+			})
+			// The menu of a web page lists them all: only the one with its round is this match's.
+			const menu = new Set(named.map((one) => one.name)).size > 3
+			const mine = menu ? named.find((one) => one.stage) : named[0]
+			name = mine?.name ?? null
+			beside = mine?.stage ?? null
 		}
 		const stage = beside ?? this.stage()
 		if (!name) return stage
@@ -191,7 +195,7 @@ export class Facts {
 		for (const row of this.rows) {
 			if (row.some(({ label }) => label !== null && label !== 'other')) continue
 			// "Rio Ave vs SL Benfica 21/12/2026 | Futebol".
-			const text = cleanText(row.map(({ text: some }) => some).join(' ')).replace(/\s+\d{1,2}[/.]\d{1,2}[/.](?:20)?\d{2}\b.*$/, '')
+			const text = cleanText(row.map(({ text: some }) => some).join(' ')).replace(/\s+\(?\d{1,2}[/.]\d{1,2}[/.](?:20)?\d{2}\b.*$/, '')
 			const match = /^(.{2,50}?)\s+(?:(vs?\.?|x|×)|[-–]|\(?\d{1,2}\)?\s*[-–x:]\s*\(?\d{1,2}\)?)\s+(.{2,50})$/iu.exec(text)
 			if (!match) continue
 			const [home, away] = [bareTeam(match[1]), bareTeam(match[3])]
@@ -208,14 +212,19 @@ export class Facts {
 		const above = this.rows
 			.flat()
 			.filter(
-				({ label, cell, text }) => label === null && cell.page === top.page && cell.y < top.y && overlap(cell, column) > 0 && /\p{L}{2}/u.test(text),
+				({ label, cell, text }) =>
+					label === null && cell.page === top.page && cell.y < top.y - 0.3 * top.size && overlap(cell, column) > 0 && /\p{L}{2}/u.test(text),
 			)
 			.reverse()
 			.slice(0, 8)
 		const known = above.find(({ text }) => isKnownTeam(text))
 		if (known) return bareTeam(known.text)
+		// Names one above another are people: who came on, say. So is "Garcia S.".
+		const aligned = (a: Cell, b: Cell) => Math.min(Math.abs(a.x0 - b.x0), Math.abs(a.x1 - b.x1)) < 1 && Math.abs(a.size - b.size) < 0.5
+		const person = (cell: Cell) => / \p{Lu}\.$/u.test(cell.text) || above.filter((other) => aligned(other.cell, cell)).length > 2
 		const large = above.find(
-			({ cell, text }) => cell.size >= top.size && isPersonName(bareTeam(text)) && Math.abs(middle(cell) - middle(column)) < 12 * top.size,
+			({ cell, text }) =>
+				cell.size >= top.size && !person(cell) && isPersonName(bareTeam(text)) && Math.abs(middle(cell) - middle(column)) < 12 * top.size,
 		)
 		return large ? bareTeam(large.text) : null
 	}

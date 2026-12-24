@@ -9,6 +9,7 @@ import type { MatchOfficials, Side } from '../types'
 import { Facts } from './facts'
 import { rowsOf, type Row, type SheetPage } from './layout'
 import { isKnownTeam, sameTeam, teamOf, withoutInitials } from './names'
+import { withoutMenus } from './pages'
 import { squadsOf, type SheetSquad } from './players'
 import { countOf, squadsInProse } from './prose'
 
@@ -50,16 +51,18 @@ function squadNames({ players, bench }: Pick<SheetSquad, 'players' | 'bench'> = 
 
 /** `teams` are the ones already in the form, for a paper about several matches. */
 export function readSheet(pages: SheetPage[], teams: Record<Side, string> = { home: '', away: '' }): MatchSheet {
-	const all = pages.flatMap((page, index) => rowsOf(page, index))
+	const written = pages.flatMap((page, index) => rowsOf(page, index))
+	const all = withoutMenus(written)
 	let squads = squadsOf(all)
 	if (squads.length < 2 || countOf(squads) < 14) {
-		const written = squadsInProse(all)
-		if (countOf(written) > countOf(squads)) squads = written
+		const told = squadsInProse(all)
+		if (countOf(told) > countOf(squads)) squads = told
 	}
-	const rows = squads.length > 0 ? all : onlyMatch(all, teams)
-	if (!rows) return { home: null, away: null, lone: false, several: true, competition: null, stadium: null, officials: {} }
+	// The matches of a round, one above another, are what such a paper is about.
+	const mine = squads.length > 0 ? all : onlyMatch(written, teams)
+	if (!mine) return { home: null, away: null, lone: false, several: true, competition: null, stadium: null, officials: {} }
 
-	const facts = new Facts(rows)
+	const facts = new Facts(withoutMenus(mine))
 	const labelled = facts.teams()
 	const above = squads.map((squad) => squad.team ?? (squad.top ? facts.teamAbove(squad.top) : null))
 	if (above.length === 2 && sameTeam(above[0], above[1])) above.fill(null)

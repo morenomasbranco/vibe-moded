@@ -259,6 +259,56 @@ describe('other layouts', () => {
 		expect(sheet.officials).toEqual({ referee: 'J. Pinheiro' })
 	})
 
+	describe('a list cut by the end of a page', () => {
+		const top = (paper: Paper) => paper.at(60, 60, 'Benfica', 14).at(330, 60, 'Sporting', 14)
+		/** `cut` players in the first page, the others at the top of the next one. */
+		const cutAt = (cut: number) => {
+			const [first, second] = [top(new Paper()), new Paper()]
+			first.players(72, 90, HOME.slice(0, cut)).players(342, 90, AWAY.slice(0, cut)).at(60, 800, 'https://example.org/jogo 1 de 2', 6)
+			second.at(60, 12, '21/12/2026, 18:45', 6)
+			second.players(72, 40, HOME.slice(cut), SHIRTS.slice(cut)).players(342, 40, AWAY.slice(cut), SHIRTS.slice(cut))
+			second.at(60, 250, 'Suplentes').at(330, 250, 'Suplentes')
+			second.players(72, 270, HOME_BENCH, SHIRTS.slice(11)).players(342, 270, AWAY_BENCH, SHIRTS.slice(11))
+			return [first.page, second.page]
+		}
+
+		it.each([1, 2, 4, 8, 10])('goes on after %i players', (cut) => {
+			const sheet = readSheet(cutAt(cut))
+			expect(sheet.home).toEqual({ name: 'Benfica', players: HOME, bench: HOME_BENCH })
+			expect(sheet.away).toEqual({ name: 'Sporting', players: AWAY, bench: AWAY_BENCH })
+		})
+
+		it('is another team when the numbers start again', () => {
+			const [first, second] = [new Paper().at(60, 60, 'SL Benfica', 14), new Paper().at(60, 60, 'Sporting CP', 14)]
+			const sheet = readSheet([first.players(72, 90, HOME).page, second.players(72, 90, AWAY).page])
+			expect(sheet.home?.players).toEqual(HOME)
+			expect(sheet.away?.players).toEqual(AWAY)
+		})
+	})
+
+	it('takes the menu of a web page for no heading', () => {
+		const paper = new Paper().at(260, 30, 'Benfica vs Sporting CP').at(260, 44, 'Liga Portugal Betclic - Ronda 15')
+		paper.players(200, 80, HOME).players(400, 80, AWAY)
+		const menu = [
+			'Bundesliga',
+			'LaLiga',
+			'Premier League',
+			'Liga Portugal 2',
+			'Taça da Liga',
+			'Alemanha',
+			'Argentina',
+			'Austrália',
+			'Áustria',
+			'Bélgica',
+			'Brasil',
+		]
+		menu.forEach((text, index) => paper.at(10, 60 + index * 16, text))
+		const sheet = readSheet([paper.page])
+		expect(sheet.home).toEqual({ name: 'Benfica', players: HOME, bench: [] })
+		expect(sheet.away).toEqual({ name: 'Sporting', players: AWAY, bench: [] })
+		expect(sheet.competition).toBe('Liga Portugal Betclic, 15.ª jornada')
+	})
+
 	it('leaves out the drawing of the pitch', () => {
 		const paper = new Paper().at(60, 60, 'Benfica', 14).at(330, 60, 'Sporting', 14).players(72, 80, HOME).players(342, 80, AWAY)
 		HOME.forEach((name, index) =>
