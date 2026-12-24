@@ -15,15 +15,19 @@ export interface Half {
 const HALVES: MatchPhase[] = ['first', 'second', 'extraFirst', 'extraSecond']
 const EXTRA = new Set<MatchPhase>(['extraFirst', 'extraSecond'])
 
-/** The whole match from the start, so that what is still to come is seen as well; extra time only when there is one. */
-export function halvesOf(timed: Timed[]): Half[] {
+/**
+ * The whole match from the start, so that what is still to come is seen as well: the added time as soon
+ * as it is given (`now` is the half being played), and extra time only when there is one.
+ */
+export function halvesOf(timed: Timed[], given: Pick<MatchEvent, 'phase' | 'count'>[] = [], now: MatchPhase | null = null): Half[] {
 	const halves: Half[] = []
 	const extra = timed.some(({ phase }) => EXTRA.has(phase))
 	for (const phase of HALVES) {
 		if (EXTRA.has(phase) && !extra) continue
 		const last = halves[halves.length - 1]
 		const played = timed.filter((one) => one.phase === phase).map(({ minute, added }) => minute + (added ?? 0) - BASE[phase]!)
-		halves.push({ phase, from: last ? last.from + last.length : 0, length: Math.max(LENGTH[phase]!, ...played) })
+		const promised = given.filter((one) => one.phase === phase && phase === now).map(({ count }) => LENGTH[phase]! + (count ?? 0))
+		halves.push({ phase, from: last ? last.from + last.length : 0, length: Math.max(LENGTH[phase]!, ...played, ...promised) })
 	}
 	return halves
 }
@@ -34,12 +38,24 @@ export function placeOf(halves: Half[], { phase, minute, added }: Timed): number
 	return half ? half.from + minute + (added ?? 0) - BASE[phase]! : null
 }
 
-/** 0, 15, 30… and where they are. The end of a half is where its 45 minutes were up. */
-export function ticksOf(halves: Half[]): { minute: number; at: number; edge: boolean }[] {
-	const ticks = [{ minute: 0, at: 0, edge: true }]
-	for (const { phase, from } of halves)
-		for (let minute = 15; minute <= LENGTH[phase]!; minute += 15)
-			ticks.push({ minute: BASE[phase]! + minute, at: from + minute, edge: minute === LENGTH[phase] })
+export interface Tick {
+	label: string
+	at: number
+	/** With a line of its own; the end of each half has another. */
+	line: boolean
+}
+
+/** 0', 15', 30', 45' and +3' where the half ended; just 45+1' when there is no room (in minutes) for the two. */
+export function ticksOf(halves: Half[], room: number): Tick[] {
+	const ticks: Tick[] = [{ label: "0'", at: 0, line: false }]
+	for (const { phase, from, length } of halves) {
+		const whole = LENGTH[phase]!
+		const added = length - whole
+		for (let minute = 15; minute < whole; minute += 15) ticks.push({ label: `${BASE[phase]! + minute}'`, at: from + minute, line: true })
+		const end = BASE[phase]! + whole
+		if (added === 0 || added >= room) ticks.push({ label: `${end}'`, at: from + whole, line: added > 0 })
+		if (added > 0) ticks.push({ label: added >= room ? `+${added}'` : `${end}+${added}'`, at: from + length, line: false })
+	}
 	return ticks
 }
 

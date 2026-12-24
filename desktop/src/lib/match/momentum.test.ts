@@ -58,6 +58,25 @@ describe('the momentum of a match', () => {
 		expect(match.momentum.find(({ phase }) => phase === 'second')).toMatchObject({ minute: 46, added: null })
 	})
 
+	it('goes on through the added time of the second half, whatever is called "minute 90" by then', () => {
+		const match = read(
+			`
+[0:00] Começa a segunda parte.
+[20:10] Vinte minutos da segunda parte.
+[44:20] Minuto 90, joga Aursnes.
+[45:10] Sete minutos de compensação.
+[46:20] Estamos nos 90 minutos, joga Pepê.
+[48:20] Minuto 90, tudo empatado.
+[49:20] 90 minutos, joga Samu.
+[50:30] Remata Pavlidis, golo do Benfica!
+[51:40] Joga Otamendi.
+[52:20] Apita o árbitro para o final do jogo.`,
+		)
+		expect(match.events.find(({ kind }) => kind === 'goal')).toMatchObject({ minute: 90, added: 6, side: 'home' })
+		expect(at(match, 90, 'second', 6)).toBeGreaterThan(0.5)
+		expect(match.momentum[match.momentum.length - 1]).toMatchObject({ phase: 'second', minute: 90, added: 8 })
+	})
+
 	it('has every goal, also one in a minute the recording did not go through', () => {
 		const text = `
 [0:00] Começa o jogo na Luz.

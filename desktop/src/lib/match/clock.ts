@@ -13,6 +13,8 @@ export const LENGTH: Partial<Record<MatchPhase, number>> = { first: 45, second: 
 const ORDER: MatchPhase[] = ['before', 'first', 'halftime', 'second', 'extraFirst', 'extraSecond', 'shootout', 'finished']
 /** No half goes on longer than this after its time is up. */
 const MOST_ADDED = 20
+/** For so long is a half still said to be at its last minute. */
+const STILL_WHOLE = 12
 /** A break nobody said was over ends by itself. */
 const BREAK = 15.5 * MINUTE
 
@@ -390,6 +392,12 @@ class ClockReader {
 			return true
 		}
 		const difference = minuteOf(elapsed) - minuteOf(now)
+		const whole = LENGTH[current.phase]!
+		// "Minuto 90" goes on being said while the added time is played.
+		if (minuteOf(elapsed) === whole && difference < 0 && -difference <= STILL_WHOLE && (current.trust >= 2 || current.heard)) {
+			this.dissent = null
+			return true
+		}
 		if (Math.abs(difference) <= (weight === 2 ? 3 : 1)) {
 			this.dissent = null
 			if (weight === 2 && difference !== 0) {

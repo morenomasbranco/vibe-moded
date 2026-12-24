@@ -24,7 +24,7 @@ describe('the axis', () => {
 			{ phase: 'first', from: 0, length: 45 },
 			{ phase: 'second', from: 45, length: 45 },
 		])
-		expect(ticksOf(halves).map(({ minute }) => minute)).toEqual([0, 15, 30, 45, 60, 75, 90])
+		expect(ticksOf(halves, 3).map(({ label }) => label)).toEqual(["0'", "15'", "30'", "45'", "60'", "75'", "90'"])
 	})
 
 	it('gives added time its own room', () => {
@@ -34,9 +34,27 @@ describe('the axis', () => {
 		expect(halves[1]).toEqual({ phase: 'second', from: 48, length: 51 })
 	})
 
+	it('says how much was added to each half', () => {
+		const halves = halvesOf([point('first', 45, 0, 1), point('second', 90, 0, 7)])
+		expect(ticksOf(halves, 3).slice(3)).toEqual([
+			{ label: "45+1'", at: 46, line: false },
+			{ label: "60'", at: 61, line: true },
+			{ label: "75'", at: 76, line: true },
+			{ label: "90'", at: 91, line: true },
+			{ label: "+7'", at: 98, line: false },
+		])
+	})
+
+	it('makes room for the added time as soon as it is given, for as long as that half goes on', () => {
+		const given = [{ phase: 'second' as const, count: 6 }]
+		expect(halvesOf([point('second', 90)], given, 'second')[1].length).toBe(51)
+		expect(halvesOf([point('second', 90, 0, 8)], given, 'second')[1].length).toBe(53)
+		expect(halvesOf([point('second', 90, 0, 4)], given, 'finished')[1].length).toBe(49)
+	})
+
 	it('has extra time only when there is one', () => {
-		const ticks = ticksOf(halvesOf([point('second', 90), point('extraFirst', 91)]))
-		expect(ticks.map(({ minute }) => minute)).toEqual([0, 15, 30, 45, 60, 75, 90, 105, 120])
+		const ticks = ticksOf(halvesOf([point('second', 90), point('extraFirst', 91)]), 3)
+		expect(ticks.map(({ label }) => label).slice(-4)).toEqual(["75'", "90'", "105'", "120'"])
 	})
 
 	it('has no place for what happens outside play', () => {

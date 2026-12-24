@@ -26,6 +26,8 @@ const MARGIN = 12
 /** The strip where the goals of each side stand. */
 const GOALS = 18
 const AXIS = 20
+/** Two labels closer than this would touch. */
+const LABEL = 24
 /** A quiet match does not fill the chart. */
 const LEAST = 0.6
 const shareOf = ({ value }: MomentumPoint) => Math.round(Math.abs(value) * 100)
@@ -150,7 +152,10 @@ function Plot({ analysis, names, teams, live, colours }: Props & { colours: Reco
 	const height = live ? Math.round(Math.max(28, Math.min(68, 28 + (room.window - 700) * 0.08))) : 68
 	const middle = GOALS + height
 	const bottom = middle + height + GOALS
-	const halves = useMemo(() => halvesOf([...momentum, ...events.filter(isTimedGoal)]), [momentum, events])
+	const halves = useMemo(() => {
+		const given = events.filter((event) => event.kind === 'addedTime' && !event.provisional)
+		return halvesOf([...momentum, ...events.filter(isTimedGoal)], given, live ? phase : null)
+	}, [momentum, events, live, phase])
 	const end = halves[halves.length - 1]
 	const total = end.from + end.length
 	const x = (at: number) => MARGIN + (at / total) * (width - 2 * MARGIN)
@@ -216,11 +221,11 @@ function Plot({ analysis, names, teams, live, colours }: Props & { colours: Reco
 					<rect x={0} y={middle + 1} width={width} height={bottom - middle} />
 				</clipPath>
 
-				{ticksOf(halves).map(({ minute, at: place, edge }) => (
-					<g key={minute}>
-						{!edge && <line x1={x(place)} x2={x(place)} y1={GOALS} y2={bottom - GOALS} className="stroke-border" />}
+				{ticksOf(halves, (LABEL * total) / (width - 2 * MARGIN)).map(({ label, at: place, line }) => (
+					<g key={label + place}>
+						{line && <line x1={x(place)} x2={x(place)} y1={GOALS} y2={bottom - GOALS} className="stroke-border" />}
 						<text x={x(place)} y={bottom + 14} textAnchor="middle" className="fill-muted-foreground text-[11px] tabular-nums">
-							{`${minute}'`}
+							{label}
 						</text>
 					</g>
 				))}
