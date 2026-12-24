@@ -96,6 +96,7 @@ export function analysisOf(events: MatchEvent[]): MatchAnalysis {
 		events,
 		stats: { home: { ...stats }, away: { ...stats } },
 		attendance: events.filter(({ kind }) => kind === 'attendance').pop()?.count ?? null,
+		momentum: [],
 		minuteAt: () => null,
 	}
 }

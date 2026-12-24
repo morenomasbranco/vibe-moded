@@ -11,6 +11,7 @@ import type { Cue } from './cues'
 import { parseLine, type ParsedLine } from './extract'
 import { Goals } from './goals'
 import { type Draft, Ledger, type Moment } from './ledger'
+import { Momentum } from './momentum'
 import { castOf, setupKey } from './names'
 import { Play } from './play'
 import type {
@@ -78,6 +79,7 @@ function clockCuesOf(lines: ReadLine[]): TimedCue[] {
 
 class MatchReader {
 	readonly ledger: Ledger
+	readonly momentum: Momentum
 	private play: Play
 	private goals: Goals
 	private last: { minute: number; phase: MatchPhase; at: number } | null = null
@@ -85,6 +87,7 @@ class MatchReader {
 	constructor(ledger: Ledger, clock: Clock, began: number) {
 		this.ledger = ledger
 		this.play = new Play(ledger)
+		this.momentum = new Momentum(ledger)
 		const kickedOff = clock.course.some((event) => event.kind === 'kickoff')
 		const early = clock.minuteAt(began)
 		this.goals = new Goals(
@@ -116,6 +119,8 @@ class MatchReader {
 				this.follow(at, line.offsetMs)
 			}
 			this.ledger.meet(sentence, line.offsetMs)
+			// While a goal is told, everything is its replay.
+			if (!this.goals.telling(line.offsetMs)) this.momentum.hear(sentence, at, line.offsetMs)
 			const fouler = this.ledger.person(sentence, sentence.roles.fouler)
 			if (fouler && !sentence.recap) this.ledger.fouler = { named: fouler, at: line.offsetMs }
 			const busy = cues.length > 0 || sentence.scores.length > 0
@@ -144,6 +149,7 @@ class MatchReader {
 	/** Nothing goes on being told across the break, or while the recording was paused. */
 	private follow(now: MatchMinute | null, at: number) {
 		if (!now) return
+		this.momentum.minute(now, at)
 		const minute = now.minute + (now.added ?? 0)
 		const { last } = this
 		if (last && last.phase === now.phase && minute - last.minute > (at - last.at) / 60_000 + 2.5) {
@@ -346,6 +352,7 @@ export function analyseMatch(
 		return { ...event, score: { ...score } }
 	})
 	const stats = statsOf(events)
+	const momentum = match.momentum.points(events)
 	const crowd = events.filter((event) => event.kind === 'attendance' && event.count !== undefined)
 	const live = events.some((event) => event.kind !== 'attendance')
 	const phase = clock.phaseAt(end) ?? (live ? 'first' : 'before')
@@ -355,6 +362,7 @@ export function analyseMatch(
 		events: provisional ? [...events, ...stillSpoken(provisional, read(provisional.text, tail), match, clock, cues, corrections, removed)] : events,
 		stats,
 		attendance: crowd[crowd.length - 1]?.count ?? null,
+		momentum,
 		minuteAt: clock.minuteAt,
 	}
 }

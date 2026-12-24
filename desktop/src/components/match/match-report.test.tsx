@@ -47,6 +47,7 @@ analyse.mockImplementation((lines: NarrationLine[], _setup: MatchSetup, correcti
 		events: [...events, ...corrections.added, ...(provisional ? [eventOf(provisional, true)] : [])],
 		stats: { home: stats, away: stats },
 		attendance: null,
+		momentum: [],
 		minuteAt: (offsetMs) => ({ minute: Math.floor(offsetMs / 60_000) + 1, added: null, phase: 'first' }),
 	}
 })

@@ -98,6 +98,15 @@ export interface Roles {
 	ownGoal?: boolean
 }
 
+/** An attack told in a sentence: how near the goal it sounds, and whose it is. */
+export interface Push {
+	/** 1 in the area, less on the way there. */
+	weight: number
+	/** Who attacks, or who is attacked; neither when it is whoever had the ball in the sentence before. */
+	by?: number
+	against?: number
+}
+
 export interface ParsedSentence {
 	quote: string
 	text: string
@@ -107,12 +116,17 @@ export interface ParsedSentence {
 	roles: Roles
 	/** Who had the ball, in order: a player or a team that is the subject of something. */
 	touches: { at: number; mention: number }[]
+	/** The ones of `touches` that keep the ball, and are not somebody stopping the other team. */
+	holds: number[]
+	pushes: Push[]
 	/** The match minute said in it, whatever it was said about. */
 	minute: MinuteCue | null
 	/** What it says of the clock and the whistles. */
 	clock: ClockCue[]
 	/** It tells something from before: another match, another season, or earlier in this one. */
 	recap: boolean
+	/** It tells something from earlier in this match, or shows it again. */
+	past: boolean
 	/** It says who plays for whom: "Trincão, do Sporting". */
 	belongs: { player: number; team: number }[]
 	/** It speaks of changing players. */

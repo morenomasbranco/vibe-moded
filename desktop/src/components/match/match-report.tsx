@@ -34,6 +34,7 @@ import {
 import EventEditor from './event-editor'
 import { UNNAMED_TEAMS, describeEvent, minuteLabel, type TeamLabels } from './event-text'
 import MatchSetupForm from './match-setup-form'
+import MomentumChart from './momentum-chart'
 import { Segmented } from './parts'
 import Scoreboard from './scoreboard'
 import Timeline from './timeline'
@@ -99,7 +100,10 @@ function Report({ document, onChange, live, nowMs, provisional }: Props) {
 		Math.max(nowMs ?? 0, lines[lines.length - 1]?.offsetMs ?? 0, corrections.clock[corrections.clock.length - 1]?.offsetMs ?? 0),
 	)
 	const referee = setup.officials?.referee?.trim()
-	const names: Record<Side, string> = { home: setup.home.name.trim() || m.matchHome(), away: setup.away.name.trim() || m.matchAway() }
+	const names = useMemo<Record<Side, string>>(
+		() => ({ home: setup.home.name.trim() || m.matchHome(), away: setup.away.name.trim() || m.matchAway() }),
+		[setup.home.name, setup.away.name],
+	)
 
 	// Everything the user does is applied to the match as it is by then: it may have gone on since.
 	const latest = useRef({ document, onChange, nowMs, analysis })
@@ -206,6 +210,7 @@ function Report({ document, onChange, live, nowMs, provisional }: Props) {
 					onClock={setClock}
 					onPhase={markPhase}
 				/>
+				<MomentumChart analysis={analysis} names={names} teams={teams} live={live} />
 				{/* Side by side when there is room for both, one at a time when there is not. */}
 				<div
 					className={cn(

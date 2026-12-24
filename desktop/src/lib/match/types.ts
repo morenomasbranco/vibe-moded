@@ -162,6 +162,15 @@ export interface MatchCorrections {
 	clock: ClockAnchor[]
 }
 
+/** Which team was on top in one minute of play, as far as the commentary tells. */
+export interface MomentumPoint {
+	phase: MatchPhase
+	minute: number
+	added: number | null
+	/** From 1, all the home team's, to -1, all the away team's. */
+	value: number
+}
+
 export interface MatchAnalysis {
 	phase: MatchPhase
 	score: Score
@@ -169,6 +178,8 @@ export interface MatchAnalysis {
 	events: MatchEvent[]
 	stats: Record<Side, TeamStats>
 	attendance: number | null
+	/** One for each minute of play that was heard, in order; a minute the recording skipped is missing. */
+	momentum: MomentumPoint[]
 	/** Turns a point of the recording into a match minute; null while the clock is unknown. */
 	minuteAt: (offsetMs: number) => MatchMinute | null
 }
