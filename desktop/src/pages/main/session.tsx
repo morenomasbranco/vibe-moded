@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { m } from '~/paraglide/messages.js'
 import * as config from '~/lib/config'
 import { pathToNamedPath } from '~/lib/fs'
+import { isSheet, offerSheets } from '~/lib/match/sheet/inbox'
 import { listInstalledModels, type InstalledModel } from '~/lib/model'
 import { notifyTranscriptsChanged } from '~/lib/transcripts-store'
 import type { NamedPath, ProjectSource } from '~/lib/types'
@@ -79,6 +80,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 	const recoveryRef = useRef<Promise<number>>(Promise.resolve(0))
 	const [recoveredRecordings, setRecoveredRecordings] = useState<Record<string, RecoveredRecording>>({})
 
+	const mode: SessionMode = queue.jobs.length === 0 ? 'idle' : queue.running || queue.jobs.some((job) => job.status === 'queued') ? 'working' : 'done'
+	const modeRef = useRef(mode)
+	useEffect(() => {
+		modeRef.current = mode
+	}, [mode])
+
 	const enqueueRef = useRef(queue.enqueue)
 	useEffect(() => {
 		enqueueRef.current = queue.enqueue
@@ -129,8 +136,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 	const dragging = useDropTarget(
 		useCallback(
 			(paths: string[]) => {
-				setPanel('none')
-				void enqueuePaths(paths, 'file')
+				// Added: a PDF is a match sheet, for the "Jogo" tab or for the match on screen.
+				const sheets = paths.filter(isSheet)
+				if (sheets.length > 0) {
+					const idle = modeRef.current === 'idle'
+					if (!offerSheets(sheets, idle) && !idle) toast.info(m.matchSheetOpenTab(), { position: 'bottom-center' })
+					if (idle) setPanel('match')
+				}
+				const media = paths.filter((path) => !isSheet(path))
+				if (media.length === 0) return
+				if (sheets.length === 0) setPanel('none')
+				void enqueuePaths(media, 'file')
 			},
 			[enqueuePaths],
 		),
@@ -273,8 +289,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 		[recordingController],
 	)
 	useConfirmExit(preference.closeToTray, queue.running || hasUnsavedResults, recordingGuard)
-
-	const mode: SessionMode = queue.jobs.length === 0 ? 'idle' : queue.running || queue.jobs.some((job) => job.status === 'queued') ? 'working' : 'done'
 
 	const value = useMemo<Session>(
 		() => ({

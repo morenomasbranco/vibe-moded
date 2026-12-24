@@ -255,6 +255,8 @@ export const OFFSIDES = [
 export const PENALTY_AWARDED = [
 	'‹{min}, ›grande penalidade para {o T}.',
 	'<O árbitro|A equipa de arbitragem> apontou para a marca dos onze metros‹ {min}›: penálti para {o T}.',
+	'{arbitro} apontou para a marca dos onze metros‹ {min}›: penálti para {o T}.',
+	'‹{min}, ›{arbitro} não teve dúvidas: penálti a favor {do T}.{!var}',
 	'Penálti a favor {do T}‹, {min}›.',
 	'{o T} [ganhou|ganharam] uma grande penalidade‹ {min}›.',
 	'‹{min}, ›tudo parado na área {do R}: penálti para {o T}.',
@@ -274,6 +276,7 @@ export const VAR_REVIEW = [
 export const ADDED_TIME = [
 	'Vinham aí {compensacao} de compensação.{?plural}',
 	'<O árbitro|A equipa de arbitragem> deu {compensacao} de compensação.',
+	'{arbitro} deu {compensacao} de compensação.',
 	'A placa mostrou {compensacao} de compensação.',
 	'Havia ainda {compensacao} de descontos para jogar.',
 	'O jogo ainda tinha {compensacao} de descontos para dar.',

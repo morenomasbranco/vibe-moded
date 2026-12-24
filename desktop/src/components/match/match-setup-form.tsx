@@ -1,16 +1,16 @@
 import { ArrowLeftRight, ChevronRight } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useId, type ReactNode } from 'react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible'
 import { Input } from '~/components/ui/input'
-import { Textarea } from '~/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '~/components/ui/tooltip'
+import { squadOf } from '~/lib/match/names'
 import { teamProfile } from '~/lib/match/teams'
 import type { MatchSetup, Side } from '~/lib/match/types'
-import { cn } from '~/lib/style'
 import { m } from '~/paraglide/messages.js'
-import { parseSquad, squadText } from './squad'
-
-const eyebrow = 'block text-[11px] leading-4 font-medium tracking-[0.08em] text-muted-foreground uppercase'
+import OfficialsFields from './officials-fields'
+import { eyebrow } from './parts'
+import SheetImport from './sheet-import'
+import SquadsFields from './squads-fields'
 
 interface Props {
 	setup: MatchSetup
@@ -23,14 +23,14 @@ interface Props {
 /** Who plays, where and for what: the more of it is known, the better the narration is understood. */
 export default function MatchSetupForm({ setup, onChange, disabled, showSquads = false }: Props) {
 	const id = useId()
-	const [squadsOpen, setSquadsOpen] = useState(showSquads)
 	const stadium = setup.home.name.trim() ? teamProfile(setup.home.name).stadium : null
-	const players = setup.home.players.length + setup.away.players.length
+	const players = squadOf(setup.home).length + squadOf(setup.away).length
 
 	const rename = (side: Side, name: string) => onChange({ ...setup, [side]: { ...setup[side], name } })
 
 	return (
 		<fieldset disabled={disabled} className="flex w-full min-w-0 flex-col gap-3 text-start">
+			<SheetImport setup={setup} onChange={onChange} />
 			<div className="grid grid-cols-[minmax(0,1fr)_2.5rem_minmax(0,1fr)] items-end gap-x-1.5">
 				<div className="space-y-1.5">
 					<label htmlFor={`${id}-home`} className={eyebrow}>
@@ -112,54 +112,31 @@ export default function MatchSetupForm({ setup, onChange, disabled, showSquads =
 				</div>
 			</div>
 
-			<Collapsible open={squadsOpen} onOpenChange={setSquadsOpen}>
-				<CollapsibleTrigger className="group -ms-1.5 flex cursor-pointer items-center gap-1.5 rounded-lg px-1.5 py-1 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/80 focus-visible:outline-none">
-					<ChevronRight className="h-3.5 w-3.5 transition-transform duration-150 group-data-[state=open]:rotate-90 rtl:rotate-180" />
-					{m.matchSquads()}
-					<span className="font-normal text-muted-foreground/80">
-						· {players > 0 ? m.matchSquadCount({ count: String(players) }) : m.matchOptional().toLowerCase()}
-					</span>
-				</CollapsibleTrigger>
-				<CollapsibleContent className="pt-1.5">
-					<p className="mb-2.5 text-xs leading-relaxed text-muted-foreground">{m.matchSquadsHint()}</p>
-					<div className="grid grid-cols-2 gap-3">
-						<Squad side="home" setup={setup} onChange={onChange} />
-						<Squad side="away" setup={setup} onChange={onChange} />
-					</div>
-				</CollapsibleContent>
-			</Collapsible>
+			<div className="space-y-1.5">
+				<Section
+					title={m.matchSquads()}
+					summary={players > 0 ? m.matchSquadCount({ count: String(players) }) : m.matchOptional().toLowerCase()}
+					defaultOpen={showSquads}>
+					<SquadsFields setup={setup} onChange={onChange} />
+				</Section>
+				<Section title={m.matchOfficials()} summary={setup.officials?.referee?.trim() || m.matchOptional().toLowerCase()}>
+					<OfficialsFields setup={setup} onChange={onChange} />
+				</Section>
+			</div>
 		</fieldset>
 	)
 }
 
-const sameNames = (a: string[], b: string[]) => a.length === b.length && a.every((name, index) => name === b[index])
-
-function Squad({ side, setup, onChange }: { side: Side; setup: MatchSetup; onChange: (setup: MatchSetup) => void }) {
-	const id = useId()
-	const team = setup[side]
-	const [typed, setTyped] = useState(() => squadText(team.players))
-	// What was pasted stays as pasted while it still says the same names; swapping the teams shows the other squad.
-	const text = sameNames(parseSquad(typed), team.players) ? typed : squadText(team.players)
-	const name = team.name.trim() || (side === 'home' ? m.matchHome() : m.matchAway())
-
+/** Folded away, with what is in it beside its name. */
+function Section({ title, summary, defaultOpen, children }: { title: string; summary: string; defaultOpen?: boolean; children: ReactNode }) {
 	return (
-		<div className="min-w-0 space-y-1.5">
-			<label htmlFor={id} className={cn(eyebrow, 'flex items-baseline justify-between gap-2')}>
-				<span className="truncate">{m.matchSquadOf({ team: name })}</span>
-				{team.players.length > 0 && <span className="shrink-0 tabular-nums">{team.players.length}</span>}
-			</label>
-			<Textarea
-				id={id}
-				dir="auto"
-				value={text}
-				onChange={(event) => {
-					setTyped(event.target.value)
-					onChange({ ...setup, [side]: { ...team, players: parseSquad(event.target.value) } })
-				}}
-				placeholder={m.matchSquadPlaceholder()}
-				spellCheck={false}
-				className="h-28 resize-none rounded-xl border-input/60 bg-muted/40 px-3.5 py-2 text-sm leading-5 shadow-xs focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-ring/80 disabled:opacity-50"
-			/>
-		</div>
+		<Collapsible defaultOpen={defaultOpen}>
+			<CollapsibleTrigger className="group -ms-1.5 flex max-w-full cursor-pointer items-center gap-1.5 rounded-lg px-1.5 py-1 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/80 focus-visible:outline-none">
+				<ChevronRight className="h-3.5 w-3.5 shrink-0 transition-transform duration-150 group-data-[state=open]:rotate-90 rtl:rotate-180" />
+				{title}
+				<span className="truncate font-normal text-muted-foreground/80">· {summary}</span>
+			</CollapsibleTrigger>
+			<CollapsibleContent className="pt-1.5 pb-2">{children}</CollapsibleContent>
+		</Collapsible>
 	)
 }

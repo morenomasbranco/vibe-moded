@@ -29,6 +29,7 @@ export function writeOpening(draft: Draft, unit: UnitOf<'opening'>, { cast, voic
 		else addIfRoom(draft, draft.pick(halves.OPENING_AFTER, scene, 'after'))
 	}
 	if (publico) addIfRoom(draft, draft.pick(halves.OPENING_ATTENDANCE, scene, 'attendance'), 80)
+	else if (cast.values.arbitro && draft.chance('referee') < 60) addIfRoom(draft, draft.pick(halves.OPENING_REFEREE, scene, 'referee'), 80)
 }
 
 /** Who tried more, only when it was clearly so. */

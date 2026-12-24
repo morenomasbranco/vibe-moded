@@ -28,7 +28,7 @@ const EVERYTHING: Values = {
 	quantos: 'quatro', entrada: 'aos 60 minutos', destino: 'ao lado', dez: 'dez', jogadores: 'dez jogadores', jogadoresR: 'nove jogadores', lista: 'Pote e Morita', compensacao: 'cinco minutos',
 	publico: '58\u00a0214 espetadores', estadio: 'no Estádio da Luz', curto: 'na Luz', jogo: 'em jogo da Liga Portugal', jogoda: 'da Liga Portugal', final: 'a final da Taça', dafinal: 'da final da Taça',
 	diferenca: 'um golo', iguais: 'dois', falhas: 'Pote', falhou: 'falhou', tremeu: 'tremeu', golos: 'dois golos', penaltis: '4-2', nomeH: 'Benfica', nomeA: 'Sporting', nomeT: 'Benfica', nomeR: 'Sporting',
-	autores: 'com golos de Pavlidis', Autores: 'Com golos de Pavlidis', marcaram: 'Marcaram Pavlidis, para o Benfica, e Pote, para o Sporting',
+	arbitro: 'João Pinheiro', autores: 'com golos de Pavlidis', Autores: 'Com golos de Pavlidis', marcaram: 'Marcaram Pavlidis, para o Benfica, e Pote, para o Sporting',
 } // prettier-ignore
 
 /** Singular and plural, masculine and feminine, without an article, with and without nicknames. */

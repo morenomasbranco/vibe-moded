@@ -4,7 +4,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '~/components/ui/tooltip
 import { cn } from '~/lib/style'
 import { m } from '~/paraglide/messages.js'
 
-/** The small pieces the summary and the chronicle have in common. */
+/** The small pieces the form, the summary and the chronicle have in common. */
+
+/** The label above a field. */
+export const eyebrow = 'block text-[11px] leading-4 font-medium tracking-[0.08em] text-muted-foreground uppercase'
 
 export function ToolButton({
 	label,

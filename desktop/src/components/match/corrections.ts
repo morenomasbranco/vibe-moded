@@ -1,5 +1,6 @@
 import type { ClockAnchor, EventPatch, MatchAnalysis, MatchCorrections, MatchEvent, MatchEventKind, MatchPhase, MatchSetup, Side } from '~/lib/match/types'
-import { nameKey } from './squad'
+import { squadOf } from '~/lib/match/names'
+import { nameKey } from '~/lib/match/squad'
 
 /**
  * What the user puts right in the summary, as pure functions over `MatchCorrections`. Each takes
@@ -209,7 +210,7 @@ export function knownNames(setup: MatchSetup, events: MatchEvent[]): Record<Side
 			return [scorerSide === side ? event.player : null, secondSide === side ? event.otherPlayer : null]
 		})
 		const seen = new Set<string>()
-		return [...setup[side].players, ...heard].filter((name): name is string => {
+		return [...squadOf(setup[side]), ...heard].filter((name): name is string => {
 			const key = name ? nameKey(name) : ''
 			if (!key || seen.has(key)) return false
 			seen.add(key)

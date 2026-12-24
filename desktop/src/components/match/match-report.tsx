@@ -5,6 +5,7 @@ import { Button } from '~/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '~/components/ui/dialog'
 import { analyseMatch } from '~/lib/match/analyse'
 import { writeChronicle } from '~/lib/match/chronicle/write'
+import { useOfferedSheets } from '~/lib/match/sheet/inbox'
 import { teamProfile } from '~/lib/match/teams'
 import type { MatchCorrections, MatchDocument, MatchEvent, MatchPhase, MatchSetup, NarrationLine, Side } from '~/lib/match/types'
 import { cn } from '~/lib/style'
@@ -72,6 +73,11 @@ function Report({ document, onChange, live, nowMs, provisional }: Props) {
 	const [tab, setTab] = useState<'summary' | 'chronicle'>('summary')
 	const [editing, setEditing] = useState<MatchEvent | 'new' | null>(null)
 	const [editingTeams, setEditingTeams] = useState(false)
+	// A match sheet dropped on the window goes to the form, which reads it.
+	const sheets = useOfferedSheets()
+	useEffect(() => {
+		if (sheets.length > 0) setEditingTeams(true)
+	}, [sheets])
 
 	const analysis = useMemo(() => analyseMatch(lines, setup, corrections, null), [lines, setup, corrections])
 	const spoken = useDeferredValue(provisional)
@@ -92,6 +98,7 @@ function Report({ document, onChange, live, nowMs, provisional }: Props) {
 	const clock = analysis.minuteAt(
 		Math.max(nowMs ?? 0, lines[lines.length - 1]?.offsetMs ?? 0, corrections.clock[corrections.clock.length - 1]?.offsetMs ?? 0),
 	)
+	const referee = setup.officials?.referee?.trim()
 	const names: Record<Side, string> = { home: setup.home.name.trim() || m.matchHome(), away: setup.away.name.trim() || m.matchAway() }
 
 	// Everything the user does is applied to the match as it is by then: it may have gone on since.
@@ -191,7 +198,7 @@ function Report({ document, onChange, live, nowMs, provisional }: Props) {
 				<Scoreboard
 					analysis={analysis}
 					names={names}
-					about={[setup.competition.trim(), setup.stadium.trim()]}
+					about={[setup.competition.trim(), setup.stadium.trim(), referee ? `${m.matchReferee()}: ${referee}` : '']}
 					clock={live && nowMs !== null ? clock : null}
 					phase={clock?.phase ?? analysis.phase}
 					live={live}

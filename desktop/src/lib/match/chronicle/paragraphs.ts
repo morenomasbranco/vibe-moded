@@ -192,11 +192,18 @@ export function writePenaltyMissed(draft: Draft, { event, state, byVar }: UnitOf
 	if (draft.chance('after') < 80) addIfRoom(draft, draft.pick(incidents.PENALTY_MISSED_AFTER, scene, 'after', { insist: false }))
 }
 
-export function writeRedCard(draft: Draft, { event, state, byVar }: UnitOf<'redCard'>, { cast }: Context) {
+/** Whoever referees is named twice at most: the story is about the teams. */
+export function refereeValue({ cast, memory }: Context): Values {
+	return { arbitro: memory.count('arbitro') < 2 ? cast.values.arbitro : null }
+}
+
+export function writeRedCard(draft: Draft, { event, state, byVar }: UnitOf<'redCard'>, context: Context) {
+	const { cast } = context
 	const scene = sceneOf(cast, event.side, {
 		...minuteValues(event),
 		...standing(state, event.side),
 		...menValues(state, event.side, cast.women),
+		...refereeValue(context),
 		P: event.player,
 		second: flag(event.secondYellow),
 		firstRed: flag(event.side && state.reds[event.side] === 1),

@@ -58,6 +58,15 @@ export const OPENING_AFTER = [
 
 export const OPENING_ATTENDANCE = ['À volta do relvado, {publico}.', 'Havia {publico} nas bancadas.', 'Marcaram presença {publico}.']
 
+/** {arbitro}: "João Pinheiro". */
+export const OPENING_REFEREE = [
+	'Com o apito, {arbitro}.',
+	'O apito estava entregue a {arbitro}.',
+	'A arbitragem ficou a cargo de {arbitro}.',
+	'{arbitro} tinha o apito e a última palavra.',
+	'Para tirar as dúvidas, {arbitro} de apito na mão.',
+]
+
 // ── Half-time ─────────────────────────────────────────────────────────────────
 
 export const HALF_NIL = [

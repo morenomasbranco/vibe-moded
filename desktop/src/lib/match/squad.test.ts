@@ -2,6 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { nameKey, parseSquad } from './squad'
 
 describe('a squad as it is pasted', () => {
+	it('puts the initial of a live score page before the surname', () => {
+		expect(parseSquad('Trubin A. (G)\n30 Otamendi N.\nDi Maria A. 7.2\nPedro Gonçalves')).toEqual([
+			'A. Trubin',
+			'N. Otamendi',
+			'A. Di Maria',
+			'Pedro Gonçalves',
+		])
+	})
+
 	it('reads one name per line or a comma separated list', () => {
 		expect(parseSquad('Trubin\nOtamendi\n\nPavlidis\n')).toEqual(['Trubin', 'Otamendi', 'Pavlidis'])
 		expect(parseSquad('Trubin, Otamendi , Pavlidis')).toEqual(['Trubin', 'Otamendi', 'Pavlidis'])
