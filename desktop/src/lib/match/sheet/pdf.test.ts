@@ -37,6 +37,19 @@ describe('the text of a PDF', () => {
 		expect(page.pieces[1].y).toBe(156)
 	})
 
+	it('comes the same where a stream cannot be gone through with for await, as in the web view of macOS 15', async () => {
+		const stream = ReadableStream.prototype
+		const own = [Symbol.asyncIterator, 'values'].map((key) => [key, Object.getOwnPropertyDescriptor(stream, key)!] as const)
+		own.forEach(([key]) => Reflect.deleteProperty(stream, key))
+		try {
+			expect(Symbol.asyncIterator in stream).toBe(false)
+			const [page] = await readPdf(pdfOf(Array.from({ length: 12 }, (_, index) => `Linha ${index + 1}`)))
+			expect(page.pieces).toHaveLength(12)
+		} finally {
+			own.forEach(([key, descriptor]) => Object.defineProperty(stream, key, descriptor))
+		}
+	})
+
 	it('says when there is only a picture, or no PDF at all', async () => {
 		expect(await reasonOf(pdfOf(['1']))).toBe('picture')
 		expect(await reasonOf(new TextEncoder().encode('this is not a PDF'))).toBe('unreadable')

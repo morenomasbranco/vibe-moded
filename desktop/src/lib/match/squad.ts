@@ -31,18 +31,18 @@ export function nameKey(name: string) {
 		.trim()
 }
 
+const LAST_INITIAL = /(?<=\p{L}{2}.*) (?:\p{Lu}\. ?)+$/u
+
 /** "Trubin A." → "A. Trubin", as live score pages write it. */
 export const initialFirst = (name: string) =>
 	name.replace(/^(\p{L}[^.,]+?),? ((?:\p{Lu}\. ?)+)[^\p{L}]*$/u, (_, surname: string, initials: string) => `${initials.trim()} ${surname}`)
 
 /** "10. Kökçü - MC" → "Kökçü"; null when there is no name in it. More words than `longest` are a sentence. */
 export function playerName(piece: string, longest = 6): string | null {
-	let name = initialFirst(
-		piece
-			.replace(/["“”«»]/g, '')
-			.replace(/^[^\p{L}]+/u, '')
-			.replace(/\s+/g, ' '),
-	)
+	const bare = piece.replace(/["“”«»]/g, '').replace(/\s+/g, ' ')
+	// "João S.": the dot goes with the letter.
+	const initial = /(?<=\p{L}{2}.*) \p{Lu}\.(?=[^\p{L}]*$)/u.test(bare) ? '.' : ''
+	let name = bare
 		// Shirt numbers, minutes and bullets around the name.
 		.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '')
 		.replace(/\s+/g, ' ')
@@ -57,7 +57,15 @@ export function playerName(piece: string, longest = 6): string | null {
 	if (words.length > 1 && isCode(words[words.length - 1]) && !isCapitals(words.slice(0, -1).join(' '))) words.pop()
 	name = words.join(' ').replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '')
 	if (!hasLetters(name) || POSITIONS.has(name)) return null
-	return words.length > longest ? null : name
+	return words.length > longest ? null : name + initial
+}
+
+/**
+ * Most of a squad as "Trubin A.": surnames and then the initial, which goes first. A few of them, as in
+ * "João S." beside "F. Lemos", are first names and the initial of the surname, and stay.
+ */
+export function inOrder(names: string[]): string[] {
+	return names.filter((name) => LAST_INITIAL.test(name)).length >= names.length / 2 ? names.map(initialFirst) : names
 }
 
 export function parseSquad(text: string): string[] {
@@ -91,7 +99,7 @@ export function parseSquad(text: string): string[] {
 			else add(piece)
 		}
 	}
-	return names
+	return inOrder(names)
 }
 
 export function squadText(players: string[]) {

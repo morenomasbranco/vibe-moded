@@ -881,6 +881,7 @@
 	"matchSheetPicture": "{file} é só uma imagem, sem texto para ler. Tem de ser o PDF original, não uma digitalização.",
 	"matchSheetPassword": "{file} está protegido por palavra-passe.",
 	"matchSheetUnreadable": "Não foi possível abrir {file}.",
+	"matchSheetClosed": "O sistema não deixou ler {file}. Copie-o para outra pasta e tente outra vez.",
 	"matchSheetNothing": "Não encontrei equipas nem árbitros em {file}.",
 	"matchSheetSeveral": "{file} traz vários jogos. Escreva primeiro as duas equipas e volte a escolhê-lo.",
 	"matchSheetOpenTab": "Abra o separador «Jogo» para usar a ficha de jogo.",

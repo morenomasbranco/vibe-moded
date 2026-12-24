@@ -12,7 +12,8 @@ import { readSheet } from '~/lib/match/sheet/read'
 import type { MatchSetup } from '~/lib/match/types'
 import { m } from '~/paraglide/messages.js'
 
-type Failure = PdfFailure | 'nothing' | 'several'
+/** `closed`: the system does not let the file be read. */
+type Failure = PdfFailure | 'closed' | 'nothing' | 'several'
 
 interface Reading {
 	/** The sheets something was taken from. */
@@ -26,6 +27,7 @@ const FAILURES: Record<Failure, (inputs: { file: string }) => string> = {
 	picture: m.matchSheetPicture,
 	password: m.matchSheetPassword,
 	unreadable: m.matchSheetUnreadable,
+	closed: m.matchSheetClosed,
 	nothing: m.matchSheetNothing,
 	several: m.matchSheetSeveral,
 }
@@ -52,7 +54,11 @@ async function readSheets(paths: string[], before: MatchSetup): Promise<Reading>
 	for (const path of paths) {
 		const file = nameOf(path)
 		try {
-			sheets.push({ file, pages: await readPdf(await fs.readFile(path)) })
+			const bytes = await fs.readFile(path).catch((error: unknown) => {
+				failed.push({ file, reason: 'closed' })
+				console.warn('could not open the match sheet', path, error)
+			})
+			if (bytes) sheets.push({ file, pages: await readPdf(bytes) })
 		} catch (error) {
 			console.warn('could not read the match sheet', path, error)
 			failed.push({ file, reason: error instanceof PdfError ? error.reason : 'unreadable' })
@@ -61,7 +67,7 @@ async function readSheets(paths: string[], before: MatchSetup): Promise<Reading>
 	let after = before
 	const files: string[] = []
 	const take = ({ file, pages }: (typeof sheets)[number]): Failure | null => {
-		const sheet = readSheet(pages, { home: after.home.name, away: after.away.name })
+		const sheet = readSheet(pages, { home: after.home.name, away: after.away.name }, file)
 		if (sheet.several) return 'several'
 		if (isEmptySheet(sheet)) return 'nothing'
 		after = fillSetup(after, sheet)

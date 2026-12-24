@@ -214,7 +214,11 @@ function blocksOf(column: Column, columns: Column[], headings: Heading[]): Block
 	return blocks.filter(({ entries }, at) => entries.length > (at < eleven ? 2 : 0))
 }
 
-const lastWord = ({ name }: Entry) => nameKey(name).split(' ').pop()
+const lastWord = ({ name }: Entry) =>
+	nameKey(name)
+		.split(' ')
+		.filter((word) => word.length > 1)
+		.pop()
 const sameEntry = (a: Entry, b: Entry) => nameKey(a.name) === nameKey(b.name) || (a.number === b.number && lastWord(a) === lastWord(b))
 
 class Squad {
@@ -250,7 +254,10 @@ class Squad {
 		}
 		// A list of the whole team: the eleven first, unless it simply goes by the numbers.
 		const sorted = fresh.every((entry, index) => index === 0 || entry.number > fresh[index - 1].number)
-		const eleven = fresh.length > 11 && !sorted && this.starters.length === 0 ? 11 : fresh.length
+		// Or a space wider than the others is left after the eleven.
+		const steps = fresh.slice(1).map((entry, index) => entry.cell.y - fresh[index].cell.y)
+		const apart = steps[10] > 1.4 * median(steps)
+		const eleven = fresh.length > 11 && (!sorted || apart) && this.starters.length === 0 ? 11 : fresh.length
 		this.starters.push(...fresh.slice(0, eleven))
 		this.bench.push(...fresh.slice(eleven))
 	}

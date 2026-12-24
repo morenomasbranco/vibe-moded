@@ -5,6 +5,7 @@
  *
  *   PDF ──pdf.ts──▶ SheetPage[] ──readSheet──▶ MatchSheet ──fill.ts──▶ MatchSetup
  */
+import { inOrder } from '../squad'
 import type { MatchOfficials, Side } from '../types'
 import { Facts } from './facts'
 import { rowsOf, type Row, type SheetPage } from './layout'
@@ -45,12 +46,12 @@ function onlyMatch(rows: Row[], teams: Record<Side, string>): Row[] | null {
 }
 
 function squadNames({ players, bench }: Pick<SheetSquad, 'players' | 'bench'> = { players: [], bench: [] }) {
-	const names = withoutInitials([...players, ...bench])
+	const names = withoutInitials(inOrder([...players, ...bench]))
 	return { players: names.slice(0, players.length), bench: names.slice(players.length) }
 }
 
-/** `teams` are the ones already in the form, for a paper about several matches. */
-export function readSheet(pages: SheetPage[], teams: Record<Side, string> = { home: '', away: '' }): MatchSheet {
+/** `teams` are the ones already in the form, for a paper about several matches; `file` may say the competition. */
+export function readSheet(pages: SheetPage[], teams: Record<Side, string> = { home: '', away: '' }, file = ''): MatchSheet {
 	const written = pages.flatMap((page, index) => rowsOf(page, index))
 	const all = withoutMenus(written)
 	let squads = squadsOf(all)
@@ -84,5 +85,5 @@ export function readSheet(pages: SheetPage[], teams: Record<Side, string> = { ho
 		home = named(squads[first], title?.home ?? above[first])
 		away = named(squads[second], title?.away ?? above[second])
 	}
-	return { home, away, lone, several: false, competition: facts.competition(), stadium: facts.stadium(home?.name ?? null), officials: facts.officials() }
+	return { home, away, lone, several: false, competition: facts.competition(file), stadium: facts.stadium(home?.name ?? null), officials: facts.officials() }
 }
