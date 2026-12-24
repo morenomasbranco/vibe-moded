@@ -125,10 +125,14 @@ export class Momentum {
 			total[side] += push ?? 1
 			totals.set(slot, total)
 		}
+		const slots = new Map(this.slots)
 		for (const event of events) {
-			const value = event.side && event.minute !== null ? worth(event) : 0
+			const value = event.side && event.minute !== null && BASE[event.phase] !== undefined ? worth(event) : 0
 			if (value === 0) continue
-			const slot = slotOf(event.phase, event.minute! + (event.added ?? 0))
+			const count = event.minute! + (event.added ?? 0)
+			const slot = slotOf(event.phase, count)
+			// "Golo aos 23 minutos" may be told in another one, or put there by the user: it is seen all the same.
+			if (!slots.has(slot)) slots.set(slot, { phase: event.phase, count })
 			outcomes.set(slot, (outcomes.get(slot) ?? 0) + (event.side === 'home' ? value : -value))
 		}
 		const measured = (slot: string) => {
@@ -140,8 +144,9 @@ export class Momentum {
 				(outcomes.get(slot) ?? 0)
 			)
 		}
-		const raw = new Map([...this.slots.keys()].map((slot) => [slot, measured(slot)]))
-		return [...this.slots.values()].map(({ phase, count }) => {
+		const raw = new Map([...slots.keys()].map((slot) => [slot, measured(slot)]))
+		const inOrder = [...slots.values()].sort((one, two) => BASE[one.phase]! - BASE[two.phase]! || one.count - two.count)
+		return inOrder.map(({ phase, count }) => {
 			let sum = 0
 			for (const [minutes, share] of SPREAD) sum += share * (raw.get(slotOf(phase, count + minutes)) ?? 0)
 			const whole = BASE[phase]! + LENGTH[phase]!

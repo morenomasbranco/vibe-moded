@@ -58,6 +58,18 @@ describe('the momentum of a match', () => {
 		expect(match.momentum.find(({ phase }) => phase === 'second')).toMatchObject({ minute: 46, added: null })
 	})
 
+	it('has every goal, also one in a minute the recording did not go through', () => {
+		const text = `
+[0:00] Começa o jogo na Luz.
+[1:00] Joga Aursnes.
+[2:10] Joga Otamendi.`
+		const goal = read(text.replace('Joga Aursnes', 'Remata Samu, golo do Porto!')).events.find(({ kind }) => kind === 'goal')!
+		const added = { ...goal, id: 'by-hand', minute: 23, manual: true as const }
+		const match = read(text, { ...emptyCorrections(), added: [added, { ...added, id: 'before', minute: 1 }] })
+		expect(match.momentum.map(({ minute }) => minute)).toEqual([1, 2, 3, 23])
+		expect(at(match, 23)).toBeLessThan(-0.5)
+	})
+
 	it('follows what the user corrects', () => {
 		const text = `
 [0:00] Começa o jogo na Luz.
