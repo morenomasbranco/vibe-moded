@@ -3,7 +3,7 @@ import { plainName, teamProfile } from '../teams'
 import type { MatchOfficials, OfficialRole } from '../types'
 import { isPersonName, partsOf, type LabelKey, type Part } from './labels'
 import { cleanText, fold, middle, overlap, type Row } from './layout'
-import { bareTeam, isKnownTeam, officialOf } from './names'
+import { bareTeam, isKnownTeam, officialOf, sameTeam } from './names'
 
 /** The parts of a sheet in the order of the paper, with what each label introduces. */
 export class Facts {
@@ -145,14 +145,17 @@ export class Facts {
 	competition(): string | null {
 		const said = this.first('competition', (value) => (/\p{L}{3}/u.test(value) ? value : null))
 		let name = said ? inPortuguese(said, said) : null
+		// "Liga Portugal Betclic - Ronda 15".
+		let beside: string | null = null
 		if (!name) {
 			for (const { text } of this.rows.flat()) {
 				const match = text.length < 90 ? COMPETITION.exec(fold(text)) : null
+				if (match) beside = stageOf(text, false)
 				if (match) name = inPortuguese(text, text.slice(match.index).split(/\s+[-–|•·]\s+|\s*[,;(]/)[0])
 				if (name) break
 			}
 		}
-		const stage = this.stage()
+		const stage = beside ?? this.stage()
 		if (!name) return stage
 		if (!stage || fold(name).includes(fold(stage)) || /jornada|final/.test(fold(name))) return name
 		return /jornada/.test(stage) ? `${name}, ${stage}` : `${stage}, ${name}`
@@ -178,15 +181,21 @@ export class Facts {
 		return { home: this.first('home', team), away: this.first('away', team) }
 	}
 
-	/** "SL Benfica 2 - 1 Sporting CP", "Benfica x Porto": the title of the sheet. */
-	title(): { home: string; away: string } | null {
+	/**
+	 * "SL Benfica 2 - 1 Sporting CP", "Benfica x Porto": the title of the sheet. A page saved from the
+	 * web lists other matches too: `teams` are the ones named above the players, and it is about them.
+	 */
+	title(teams: (string | null)[] = []): { home: string; away: string } | null {
+		const given = teams.filter((team) => team !== null)
 		let guess: { home: string; away: string } | null = null
 		for (const row of this.rows) {
 			if (row.some(({ label }) => label !== null && label !== 'other')) continue
-			const text = cleanText(row.map(({ text: some }) => some).join(' '))
+			// "Rio Ave vs SL Benfica 21/12/2026 | Futebol".
+			const text = cleanText(row.map(({ text: some }) => some).join(' ')).replace(/\s+\d{1,2}[/.]\d{1,2}[/.](?:20)?\d{2}\b.*$/, '')
 			const match = /^(.{2,50}?)\s+(?:(vs?\.?|x|×)|[-–]|\(?\d{1,2}\)?\s*[-–x:]\s*\(?\d{1,2}\)?)\s+(.{2,50})$/iu.exec(text)
 			if (!match) continue
 			const [home, away] = [bareTeam(match[1]), bareTeam(match[3])]
+			if (!given.every((team) => sameTeam(team, home) || sameTeam(team, away))) continue
 			if (isKnownTeam(home) && isKnownTeam(away)) return { home, away }
 			if (match[2] && !guess && isPersonName(home) && isPersonName(away)) guess = { home, away }
 		}

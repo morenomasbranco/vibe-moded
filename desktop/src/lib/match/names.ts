@@ -408,7 +408,12 @@ function nextTo(words: Word[], at: number, step: number): Word | null {
 function agrees(cast: Cast, variant: Variant, words: Word[], at: number) {
 	const own = plainName(variant.person.name).split(' ')
 	const same = (word: Word) =>
-		own.some((name) => name === word.plain || soundDistance(soundOf(word.raw), soundOf(name), nameTolerance(name.length)) < Infinity)
+		own.some(
+			(name) =>
+				name === word.plain ||
+				(name.length === 1 && word.plain.startsWith(name)) ||
+				soundDistance(soundOf(word.raw), soundOf(name), nameTolerance(name.length)) < Infinity,
+		)
 	const other = variant.rank === 1 ? nextTo(words, at, 1) : nextTo(words, at, -1)
 	if (!other || same(other)) return true
 	// "Rodrigo Zalazar", when the squads say Rodrigo Mora and just Zalazar.

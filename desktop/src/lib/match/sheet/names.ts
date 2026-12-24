@@ -1,5 +1,5 @@
 /** Added: names as a match sheet writes them, turned into names as a newsroom writes them. */
-import { playerName } from '../squad'
+import { initialFirst, playerName } from '../squad'
 import { plainName, teamProfile } from '../teams'
 import { fold } from './layout'
 
@@ -50,12 +50,14 @@ export function playerOf(text: string): string | null {
 /** "João Pinheiro (AF Braga)", "KOVÁCS István (ROU)", "Luís Godinho - AF Évora" → the name. */
 export function officialOf(text: string): string {
 	return properName(
-		text
-			.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
-			.replace(/\s*(?:[-–,/|]\s*)?\b(?:A\.? ?F\.?|Associação de Futebol)\s+(?:d[aeo]\s+)?\p{Lu}.*$/u, '')
-			.replace(/\s*[-–,/|]\s*(?:[A-Z]{3}|internacional|C\d.*)\s*$/u, '')
-			.replace(/^[^\p{L}]+|[^\p{L}.]+$/gu, '')
-			.trim(),
+		initialFirst(
+			text
+				.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
+				.replace(/\s*(?:[-–,/|]\s*)?\b(?:A\.? ?F\.?|Associação de Futebol)\s+(?:d[aeo]\s+)?\p{Lu}.*$/u, '')
+				.replace(/\s*[-–,/|]\s*(?:[A-Z]{3}|internacional|C\d.*)\s*$/u, '')
+				.replace(/^[^\p{L}]+|[^\p{L}.]+$/gu, '')
+				.trim(),
+		),
 	)
 }
 
@@ -130,4 +132,17 @@ export function teamOf(text: string): string {
 			return word.length <= 3 || !/[aeiou]/.test(plain) ? word : lowerWord(word)
 		})
 		.join(' ')
+}
+
+/** "A. Trubin" is Trubin, unless the team has another. */
+export function withoutInitials(names: string[]): string[] {
+	const surname = (name: string) => name.replace(/^(?:\p{Lu}\. ?)+(?=\p{L}{2})/u, '')
+	const last = (name: string) => plainName(surname(name)).split(' ').pop()
+	return names.map((name) => (names.filter((other) => last(other) === last(name)).length === 1 ? surname(name) : name))
+}
+
+export function sameTeam(a: string | null | undefined, b: string | null | undefined) {
+	if (!a?.trim() || !b?.trim()) return false
+	const plain = (name: string) => plainName(teamProfile(bareTeam(name)).name)
+	return plain(a) === plain(b)
 }

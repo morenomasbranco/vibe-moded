@@ -5,11 +5,10 @@
  *
  *   PDF ──pdf.ts──▶ SheetPage[] ──readSheet──▶ MatchSheet ──fill.ts──▶ MatchSetup
  */
-import { plainName, teamProfile } from '../teams'
 import type { MatchOfficials, Side } from '../types'
 import { Facts } from './facts'
 import { rowsOf, type Row, type SheetPage } from './layout'
-import { bareTeam, isKnownTeam, teamOf } from './names'
+import { isKnownTeam, sameTeam, teamOf, withoutInitials } from './names'
 import { squadsOf, type SheetSquad } from './players'
 import { countOf, squadsInProse } from './prose'
 
@@ -31,12 +30,6 @@ export interface MatchSheet {
 	officials: MatchOfficials
 }
 
-export function sameTeam(a: string | null | undefined, b: string | null | undefined) {
-	if (!a?.trim() || !b?.trim()) return false
-	const plain = (name: string) => plainName(teamProfile(bareTeam(name)).name)
-	return plain(a) === plain(b)
-}
-
 /** A paper with the referees of a whole round: only the lines about this match. */
 function onlyMatch(rows: Row[], teams: Record<Side, string>): Row[] | null {
 	const titles = rows.flatMap((row, at) => {
@@ -48,6 +41,11 @@ function onlyMatch(rows: Row[], teams: Record<Side, string>): Row[] | null {
 	const mine = matches.findIndex(({ home, away }) => sameTeam(home, teams.home) && sameTeam(away, teams.away))
 	// What stands before the first match, the competition and the round, is about them all.
 	return mine < 0 ? null : [...rows.slice(0, matches[0].at), ...rows.slice(matches[mine].at, matches[mine + 1]?.at)]
+}
+
+function squadNames({ players, bench }: Pick<SheetSquad, 'players' | 'bench'> = { players: [], bench: [] }) {
+	const names = withoutInitials([...players, ...bench])
+	return { players: names.slice(0, players.length), bench: names.slice(players.length) }
 }
 
 /** `teams` are the ones already in the form, for a paper about several matches. */
@@ -63,12 +61,12 @@ export function readSheet(pages: SheetPage[], teams: Record<Side, string> = { ho
 
 	const facts = new Facts(rows)
 	const labelled = facts.teams()
-	const title = labelled.home && labelled.away ? { home: labelled.home, away: labelled.away } : facts.title()
 	const above = squads.map((squad) => squad.team ?? (squad.top ? facts.teamAbove(squad.top) : null))
 	if (above.length === 2 && sameTeam(above[0], above[1])) above.fill(null)
+	const title = labelled.home && labelled.away ? { home: labelled.home, away: labelled.away } : facts.title(above)
 
 	const named = (squad: SheetSquad | undefined, name: string | null | undefined): SheetTeam | null =>
-		squad || name ? { name: name ? teamOf(name) : null, players: squad?.players ?? [], bench: squad?.bench ?? [] } : null
+		squad || name ? { name: name ? teamOf(name) : null, ...squadNames(squad) } : null
 	let [home, away]: (SheetTeam | null)[] = [null, null]
 	let lone = false
 	if (squads.length === 1) {

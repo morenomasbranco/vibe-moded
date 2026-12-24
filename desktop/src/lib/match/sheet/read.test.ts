@@ -222,6 +222,43 @@ describe('other layouts', () => {
 		expect(sheet.away).toEqual(away)
 	})
 
+	it('reads the line-ups of a live score page, printed: surname and initial, mirrored, with ratings', () => {
+		const written = (name: string) => `${name.split(' ').slice(1).join(' ')} ${name[0]}.`
+		const known = (names: string[], all: string[]) =>
+			names
+				.map((name) => name.split(' ').slice(1).join(' '))
+				.map((name, index, some) => (all.filter((other) => other.endsWith(` ${name}`)).length > 1 ? `${names[index][0]}. ${some[index]}` : name))
+		const paper = new Paper()
+			.at(20, 10, 'Benfica vs Sporting CP 21/12/2026 Formações')
+			.at(20, 24, 'Liga Portugal Betclic - Ronda 15')
+			.at(60, 60, 'Benfica', 14)
+			.at(480, 60, 'Sporting', 14)
+			.at(250, 90, 'EQUIPAS INICIAIS')
+		const side = (y: number, left: string[], right: string[], shirts: number[]) =>
+			left.forEach((name, index) => {
+				const at = y + index * 22
+				paper.endingAt(72, at, shirts[index]).at(84, at, written(name)).at(230, at, '7.4')
+				paper.endingAt(535, at, shirts[index]).endingAt(515, at, written(right[index])).at(320, at, '6.9')
+			})
+		side(110, HOME, AWAY, SHIRTS)
+		paper.at(260, 360, 'SUPLENTES')
+		side(380, HOME_BENCH, AWAY_BENCH, SHIRTS.slice(11))
+		paper.at(260, 550, 'TREINADORES').at(84, 570, 'Lage B.').endingAt(515, 570, 'Borges R.')
+		paper.at(60, 610, 'ÁRBITRO:').at(120, 610, 'Pinheiro J. (Por)').at(60, 630, 'ESTÁDIO:').at(120, 630, 'Estádio da Luz (Lisboa)')
+		// What else such a page has: other matches and other competitions.
+		const around = new Paper()
+		const others = ['Bundesliga', 'LaLiga', 'Taça de Portugal', 'Sporting CP vs FC Porto', 'Newcastle vs Manchester City', 'Rio Ave vs SL Benfica']
+		others.forEach((text, index) => around.at(20, 40 + index * 14, text))
+		const sheet = readSheet([paper.page, around.page])
+		expect(readSheet([around.page, paper.page]).home?.name).toBe('Benfica')
+		expect(readSheet([around.page, paper.page]).away?.name).toBe('Sporting')
+		expect(sheet.competition).toBe('Liga Portugal Betclic, 15.ª jornada')
+		expect(sheet.home).toEqual({ name: 'Benfica', players: known(HOME, [...HOME, ...HOME_BENCH]), bench: known(HOME_BENCH, [...HOME, ...HOME_BENCH]) })
+		expect(sheet.away).toEqual({ name: 'Sporting', players: known(AWAY, [...AWAY, ...AWAY_BENCH]), bench: known(AWAY_BENCH, [...AWAY, ...AWAY_BENCH]) })
+		expect(sheet.stadium).toBe('Estádio da Luz')
+		expect(sheet.officials).toEqual({ referee: 'J. Pinheiro' })
+	})
+
 	it('leaves out the drawing of the pitch', () => {
 		const paper = new Paper().at(60, 60, 'Benfica', 14).at(330, 60, 'Sporting', 14).players(72, 80, HOME).players(342, 80, AWAY)
 		HOME.forEach((name, index) =>

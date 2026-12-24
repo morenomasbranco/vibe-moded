@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { labelOf } from './labels'
-import { isKnownTeam, officialOf, playerOf, teamOf } from './names'
+import { isKnownTeam, officialOf, playerOf, teamOf, withoutInitials } from './names'
 
 describe('names on a match sheet', () => {
 	it.each([
@@ -11,6 +11,7 @@ describe('names on a match sheet', () => {
 		['ZAÏRE-EMERY Warren', 'Warren Zaïre-Emery'],
 		['MCTOMINAY', 'McTominay'],
 		['VICTOR GYÖKERES (C)', 'Victor Gyökeres'],
+		['Di Maria A.', 'A. Di Maria'],
 		['ANTÓNIO JOÃO PEREIRA DE ALBUQUERQUE TAVARES SILVA', 'António João Pereira de Albuquerque Tavares Silva'],
 	])('%s is a player', (written, name) => expect(playerOf(written)).toBe(name))
 
@@ -31,6 +32,10 @@ describe('names on a match sheet', () => {
 	])('%s is a team we know', (written, name) => {
 		expect(isKnownTeam(written)).toBe(true)
 		expect(teamOf(written)).toBe(name)
+	})
+
+	it('leaves an initial only where it tells two players apart', () => {
+		expect(withoutInitials(['A. Trubin', 'A. Silva', 'B. Silva', 'Otamendi'])).toEqual(['Trubin', 'A. Silva', 'B. Silva', 'Otamendi'])
 	})
 
 	it('keeps the name of a team nobody told us about', () => {

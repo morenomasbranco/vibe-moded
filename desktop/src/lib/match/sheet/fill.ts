@@ -2,7 +2,8 @@
 import { emptySetup } from '../session'
 import type { MatchSetup, MatchTeam, Side } from '../types'
 import { isStageOnly } from './facts'
-import { sameTeam, type MatchSheet, type SheetTeam } from './read'
+import { sameTeam } from './names'
+import type { MatchSheet, SheetTeam } from './read'
 
 export type SheetField = 'teams' | 'players' | 'bench' | 'competition' | 'stadium' | 'referee' | 'assistants' | 'fourth' | 'var' | 'avar'
 

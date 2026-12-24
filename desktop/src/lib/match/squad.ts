@@ -31,10 +31,18 @@ export function nameKey(name: string) {
 		.trim()
 }
 
+/** "Trubin A." → "A. Trubin", as live score pages write it. */
+export const initialFirst = (name: string) =>
+	name.replace(/^(\p{Lu}[^.,]+?),? ((?:\p{Lu}\. ?)+)[^\p{L}]*$/u, (_, surname: string, initials: string) => `${initials.trim()} ${surname}`)
+
 /** "10. Kökçü - MC" → "Kökçü"; null when there is no name in it. More words than `longest` are a sentence. */
 export function playerName(piece: string, longest = 6): string | null {
-	let name = piece
-		.replace(/["“”«»]/g, '')
+	let name = initialFirst(
+		piece
+			.replace(/["“”«»]/g, '')
+			.replace(/^[^\p{L}]+/u, '')
+			.replace(/\s+/g, ' '),
+	)
 		// Shirt numbers, minutes and bullets around the name.
 		.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '')
 		.replace(/\s+/g, ' ')
