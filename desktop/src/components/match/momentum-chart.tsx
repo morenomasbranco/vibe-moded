@@ -24,7 +24,7 @@ interface Props {
 /** Room for the first and the last label of the axis. */
 const MARGIN = 12
 /** The strip where the goals of each side stand. */
-const GOALS = 22
+const GOALS = 18
 const AXIS = 20
 /** A quiet match does not fill the chart. */
 const LEAST = 0.6
@@ -146,8 +146,8 @@ function Plot({ analysis, names, teams, live, colours }: Props & { colours: Reco
 	const clip = useId()
 	const shown = useGliding(momentum, useReducedMotion() !== true && live)
 
-	// While recording it shares the window with what happened and the chronicle.
-	const height = live ? Math.round(Math.max(40, Math.min(68, room.window * 0.075))) : 68
+	// While recording it shares the window with everything else: all of it is seen in the smallest, 700 high.
+	const height = live ? Math.round(Math.max(28, Math.min(68, 28 + (room.window - 700) * 0.08))) : 68
 	const middle = GOALS + height
 	const bottom = middle + height + GOALS
 	const halves = useMemo(() => halvesOf([...momentum, ...events.filter(isTimedGoal)]), [momentum, events])
@@ -250,7 +250,7 @@ function Plot({ analysis, names, teams, live, colours }: Props & { colours: Reco
 
 				{(['home', 'away'] as const).map((side) =>
 					goals[side].map(({ event, at: minute, x: left }) => {
-						const row = side === 'home' ? 4 : bottom - GOALS + 4
+						const row = side === 'home' ? 1 : bottom - GOALS + 3
 						const from = side === 'home' ? row + 15 : row - 1
 						return (
 							<g key={event.id} data-goal={side}>
