@@ -7,8 +7,9 @@ import type { AddedCue, ClockCue, CourseCue, MinuteCue } from './extract-course'
 import type { ClockAnchor, MatchMinute, MatchPhase } from './types'
 
 const MINUTE = 60_000
-const BASE: Partial<Record<MatchPhase, number>> = { first: 0, second: 45, extraFirst: 90, extraSecond: 105 }
-const LENGTH: Partial<Record<MatchPhase, number>> = { first: 45, second: 45, extraFirst: 15, extraSecond: 15 }
+/** The minute each half starts from, and how long it is. */
+export const BASE: Partial<Record<MatchPhase, number>> = { first: 0, second: 45, extraFirst: 90, extraSecond: 105 }
+export const LENGTH: Partial<Record<MatchPhase, number>> = { first: 45, second: 45, extraFirst: 15, extraSecond: 15 }
 const ORDER: MatchPhase[] = ['before', 'first', 'halftime', 'second', 'extraFirst', 'extraSecond', 'shootout', 'finished']
 /** No half goes on longer than this after its time is up. */
 const MOST_ADDED = 20

@@ -7,6 +7,7 @@ import type { Cue, ParsedSentence } from './cues'
 import { clockCues, minuteIn } from './extract-course'
 import { goalCues, hearVar, penaltyCues, reviewCues, spokenScores } from './extract-goals'
 import { attendanceCues, cardCues, CHANGING, injuryCues, substitutionCues } from './extract-people'
+import { pressureIn } from './pressure'
 import { cornerCues, offsideCues, rolesIn, shotCues } from './extract-play'
 import { rule } from './grammar'
 import { type Cast, markUp } from './names'
@@ -81,10 +82,10 @@ function mend(text: string) {
 			.replace(/\bgols\b/g, 'golos')
 			// "Empatou o Braga", and "e é golo!" at the end of a move: neither can be anything else.
 			.replace(/\bfala o golo?\b/g, 'faz o golo')
-		.replace(/\bremati\b/g, 'remata')
-		.replace(/\barrebato d[eo] (?=P)/g, 'remate de ')
-		.replace(/\b(?:remato|romato|arremato|rumate)\b/g, 'remate')
-		.replace(/\bempato (?=(?:o |a )?T\d)/g, 'empata ')
+			.replace(/\bremati\b/g, 'remata')
+			.replace(/\barrebato d[eo] (?=P)/g, 'remate de ')
+			.replace(/\b(?:remato|romato|arremato|rumate)\b/g, 'remate')
+			.replace(/\bempato (?=(?:o |a )?T\d)/g, 'empata ')
 			.replace(/\b(e|defende) a gol[o]?(?=$|[!,]| foi gol)/g, '$1 e golo')
 	)
 }
@@ -110,11 +111,15 @@ function parseSentence(raw: string, plain: string, from: number, asked: boolean,
 		touches: marked.mentions.length > 0 ? touchesIn(text) : [],
 		minute: null,
 		clock: [],
+		holds: [],
+		pushes: [],
 		recap: false,
+		past: false,
 		belongs: marked.mentions.length > 1 ? belongings(text) : [],
 		changing: false,
 		exclaimed,
 	}
+	Object.assign(sentence, pressureIn(text, sentence.touches))
 	const names = marked.mentions.some((mention) => mention.mark === 'P')
 	if (!names && !SPARK.test(text)) return sentence
 	if (ADVERT.test(text)) return { ...sentence, recap: true }
@@ -140,6 +145,7 @@ function parseSentence(raw: string, plain: string, from: number, asked: boolean,
 	if (/\b(?:recomeca|recomecou|reatad[oa]|bola ao centro|bola no centro|bola a meio campo|pontape de saida|reinicia|volta a rolar)\b/.test(text))
 		cues.push({ kind: 'restart', at: 0, weight: 1 })
 	const past = EARLIER.test(text) || REPLAY.test(text)
+	sentence.past = past
 	const reach = marked.from
 	sentence.cues = cues
 		// What was wholly in the previous line was read there; its details may be in this one.
@@ -151,6 +157,7 @@ function parseSentence(raw: string, plain: string, from: number, asked: boolean,
 	if (reach > 0) {
 		sentence.scores = sentence.scores.filter((score) => score.at + 5 >= reach)
 		sentence.touches = sentence.touches.filter((touch) => touch.at >= reach)
+		Object.assign(sentence, pressureIn(text, sentence.touches, reach))
 	}
 	return sentence
 }

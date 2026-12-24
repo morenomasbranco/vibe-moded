@@ -147,6 +147,7 @@ describe('placing an event added later', () => {
 		events: [shot],
 		stats: {} as MatchAnalysis['stats'],
 		attendance: null,
+		momentum: [],
 		// Kick-off at 0, half-time from 47 to 62 minutes of the recording.
 		minuteAt: (offsetMs) => {
 			const minutes = offsetMs / 60_000

@@ -112,6 +112,9 @@ export const CONFIG_KEYS = {
 	homeTab: 'ui.homeTab',
 	/** The one-time "you are running the Intel build on Apple silicon" notice was shown. */
 	rosettaNoticeShown: 'ui.rosettaNoticeShown',
+
+	// Match
+	matchMomentumHidden: 'match.momentumHidden',
 } as const
 
 export type ConfigKey = (typeof CONFIG_KEYS)[keyof typeof CONFIG_KEYS]

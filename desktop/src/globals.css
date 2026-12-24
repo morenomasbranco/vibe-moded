@@ -111,6 +111,15 @@ html.dictation-indicator-window #root {
 	--chart-4: var(--aurora-4);
 	--chart-5: #6f6f6a;
 
+	/* The colours teams play in, told apart from each other and from the card, also by colour-blind readers */
+	--team-red: #c4161c;
+	--team-orange: #ea6a12;
+	--team-yellow: #c28800;
+	--team-green: #13a54b;
+	--team-blue: #2563c9;
+	--team-purple: #7a3fc0;
+	--team-plain: #3f3f42;
+
 	--sidebar: #f9f9f9;
 	--sidebar-foreground: #1a1c1f;
 	--sidebar-primary: #2563eb;
@@ -161,6 +170,14 @@ html.dictation-indicator-window #root {
 	--aurora-4: #7cc5a0;
 
 	--chart-5: #9a9a94;
+
+	--team-red: #e0303a;
+	--team-orange: #f08a3c;
+	--team-yellow: #e3b429;
+	--team-green: #35b566;
+	--team-blue: #4a8ff0;
+	--team-purple: #a57cf0;
+	--team-plain: #cfcfcf;
 
 	--sidebar: #212121;
 	--sidebar-foreground: #ececec;
