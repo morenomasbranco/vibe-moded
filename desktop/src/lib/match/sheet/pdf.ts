@@ -28,7 +28,7 @@ async function loadPdfjs() {
 
 type Text = Awaited<ReturnType<PDFPageProxy['getTextContent']>>['items']
 
-/** What getTextContent gives. That one goes through the stream with `for await`, which a Mac only has since Safari 27. */
+/** What getTextContent gives. That one goes through the stream with `for await`, which the web view of a Mac may not have, even beside a new Safari. */
 async function textOf(page: PDFPageProxy): Promise<Text> {
 	const reader = (page.streamTextContent() as ReadableStream<{ items: Text }>).getReader()
 	const items: Text = []

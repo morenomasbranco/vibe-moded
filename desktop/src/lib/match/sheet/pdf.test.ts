@@ -37,7 +37,7 @@ describe('the text of a PDF', () => {
 		expect(page.pieces[1].y).toBe(156)
 	})
 
-	it('comes the same where a stream cannot be gone through with for await, as on a Mac before Safari 27', async () => {
+	it('comes the same where a stream cannot be gone through with for await, as in the web view of macOS 15', async () => {
 		const stream = ReadableStream.prototype
 		const own = [Symbol.asyncIterator, 'values'].map((key) => [key, Object.getOwnPropertyDescriptor(stream, key)!] as const)
 		own.forEach(([key]) => Reflect.deleteProperty(stream, key))

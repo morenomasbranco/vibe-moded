@@ -332,6 +332,18 @@ describe('other layouts', () => {
 			})
 		})
 
+		it('knows the bench by the space above it when the numbers go on', () => {
+			const [paper, shirts] = [new Paper(), Array.from({ length: 18 }, (_, index) => index + 1)]
+			for (const [x, eleven, bench] of [
+				[60, HOME, HOME_BENCH],
+				[330, AWAY, AWAY_BENCH],
+			] as const)
+				paper.players(x, 300, eleven, shirts).players(x, 300 + 12 * 14, bench, shirts.slice(11))
+			const sheet = readSheet([paper.at(241, 237, '13.ª Jornada · SC Covilhã x CD Mafra', 7).page])
+			expect(sheet.home).toMatchObject({ players: HOME, bench: HOME_BENCH })
+			expect(sheet.away).toMatchObject({ players: AWAY, bench: AWAY_BENCH })
+		})
+
 		it('gives none when it does not know them, and not the coaches either', () => {
 			expect(readSheet([sheetWith(() => {})]).officials).toEqual({})
 		})
