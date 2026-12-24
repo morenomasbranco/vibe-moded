@@ -286,6 +286,63 @@ describe('other layouts', () => {
 		})
 	})
 
+	describe('the sheet of the federation, with its headings in the picture behind', () => {
+		const sheetWith = (write: (paper: Paper) => void) => {
+			const paper = new Paper()
+			// The coaches and the officials come first, and nothing says who is who.
+			paper.at(73, 638, 'Rui Vitória', 7).at(494, 639, 'Jorge Costa', 7)
+			write(paper)
+			paper.players(60, 305, HOME).players(60, 480, HOME_BENCH, SHIRTS.slice(11))
+			paper.players(330, 302, AWAY).players(330, 477, AWAY_BENCH, SHIRTS.slice(11))
+			return paper.at(241, 237, '13.ª Jornada · SC Covilhã x CD Mafra', 7).at(236, 252, '20.12.2026 · Estádio José Santos Pinto', 7).page
+		}
+		const centred = (paper: Paper, x: number, y: number, text: string) => paper.at(x - width(text, 7) / 2, y, text, 7)
+
+		it('tells the officials by where they stand, and the competition by the name of the file', () => {
+			const page = sheetWith((paper) => {
+				centred(paper, 184, 693, 'Artur Dias')
+				centred(paper, 184, 729, 'Rui Licínio/ Paulo Soares')
+				centred(paper, 184, 769, 'Hugo Miguel')
+			})
+			const sheet = readSheet([page], undefined, 'Liga_3_Placard_SCC_CDM_.pdf')
+			expect(sheet.home).toEqual({ name: 'Sporting da Covilhã', players: HOME, bench: HOME_BENCH })
+			expect(sheet.away).toEqual({ name: 'Mafra', players: AWAY, bench: AWAY_BENCH })
+			expect(sheet.competition).toBe('Liga 3, 13.ª jornada')
+			expect(sheet.stadium).toBe('Estádio José Santos Pinto')
+			expect(sheet.officials).toEqual({ referee: 'Artur Dias', assistant1: 'Rui Licínio', assistant2: 'Paulo Soares', fourth: 'Hugo Miguel' })
+			expect(readSheet([page]).competition).toBe('13.ª jornada')
+		})
+
+		it('has the VAR and the AVAR beside them', () => {
+			const page = sheetWith((paper) => {
+				centred(paper, 184, 693, 'Artur Dias')
+				centred(paper, 409, 693, 'Tiago Martins')
+				centred(paper, 184, 729, 'Rui Licínio / Paulo Soares')
+				centred(paper, 409, 729, 'André Campos')
+				centred(paper, 184, 769, 'Hugo Miguel')
+				centred(paper, 409, 769, 'Ana Reis')
+			})
+			expect(readSheet([page]).officials).toEqual({
+				referee: 'Artur Dias',
+				assistant1: 'Rui Licínio',
+				assistant2: 'Paulo Soares',
+				fourth: 'Hugo Miguel',
+				var: 'Tiago Martins',
+				avar: 'André Campos',
+			})
+		})
+
+		it('gives none when it does not know them, and not the coaches either', () => {
+			expect(readSheet([sheetWith(() => {})]).officials).toEqual({})
+		})
+	})
+
+	it('leaves the initial of a surname where it tells two players apart', () => {
+		const names = ['F. Lemos', 'João S.', 'João P.', 'Celso R.', 'Kauê', 'Y. Maiga', 'Lénio', 'Niang', 'Braíma', 'G. Zakpa', 'Rodri']
+		const sheet = readSheet([new Paper().at(60, 60, 'Mafra', 14).players(72, 90, names).page])
+		expect(sheet.home?.players).toEqual(['Lemos', 'João S.', 'João P.', 'Celso', 'Kauê', 'Maiga', 'Lénio', 'Niang', 'Braíma', 'Zakpa', 'Rodri'])
+	})
+
 	it('takes the menu of a web page for no heading', () => {
 		const paper = new Paper().at(260, 30, 'Benfica vs Sporting CP').at(260, 44, 'Liga Portugal Betclic - Ronda 15')
 		paper.players(200, 80, HOME).players(400, 80, AWAY)

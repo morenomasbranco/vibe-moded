@@ -214,7 +214,11 @@ function blocksOf(column: Column, columns: Column[], headings: Heading[]): Block
 	return blocks.filter(({ entries }, at) => entries.length > (at < eleven ? 2 : 0))
 }
 
-const lastWord = ({ name }: Entry) => nameKey(name).split(' ').pop()
+const lastWord = ({ name }: Entry) =>
+	nameKey(name)
+		.split(' ')
+		.filter((word) => word.length > 1)
+		.pop()
 const sameEntry = (a: Entry, b: Entry) => nameKey(a.name) === nameKey(b.name) || (a.number === b.number && lastWord(a) === lastWord(b))
 
 class Squad {

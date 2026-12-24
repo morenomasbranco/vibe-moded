@@ -881,6 +881,7 @@
 	"matchSheetPicture": "{file} is a picture, without text to read. Ask for the original PDF, not a scan.",
 	"matchSheetPassword": "{file} is protected by a password.",
 	"matchSheetUnreadable": "{file} could not be opened.",
+	"matchSheetClosed": "The system did not let {file} be read. Copy it to another folder and try again.",
 	"matchSheetNothing": "No teams or referees were found in {file}.",
 	"matchSheetSeveral": "{file} is about several matches. Write the two teams first, then choose it again.",
 	"matchSheetOpenTab": "Open the Match tab to use the match sheet.",

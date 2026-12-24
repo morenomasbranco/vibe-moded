@@ -92,6 +92,7 @@ export class Facts {
 			const name = this.first(role, person)
 			if (name) officials[role] = name
 		}
+		if (Object.keys(officials).length === 0 && !this.rows.flat().some(({ label }) => label !== null && OFFICIALS.has(label))) return this.unlabelled(person)
 		if (officials.assistant1 && officials.assistant2) return officials
 		const names: string[] = []
 		for (const { values } of this.all('assistants')) {
@@ -112,6 +113,35 @@ export class Facts {
 		const second = names.find((name) => name !== officials.assistant1)
 		if (second) officials.assistant2 ??= second
 		return officials
+	}
+
+	/**
+	 * The sheets of the federation have their headings in the picture behind: below the players there are
+	 * just names, the referee, the two assistants and the fourth official one above another, and beside
+	 * them the VAR and the AVAR. The two assistants, in one line, tell which is which.
+	 */
+	private unlabelled(person: (value: string) => string | null): MatchOfficials {
+		const cells = this.rows.flat().filter(({ label }) => label === null)
+		const last = cells.filter(({ text }) => /^\d{1,2}$/.test(text)).pop()?.cell
+		if (!last) return {}
+		const below = cells.filter(({ cell }) => cell.page === last.page && cell.y > last.y + 0.5 * last.size)
+		for (const { cell: pair, text } of below) {
+			const both = text.split(/\s*[/;&]\s*|\s+e\s+/).map((name) => (name.includes(' ') ? person(name) : null))
+			if (both.length !== 2 || !both[0] || !both[1]) continue
+			const near = below.flatMap(({ cell, text: value }) => {
+				const name = person(value)
+				return name && cell !== pair && Math.abs(cell.y - pair.y) < 10 * pair.size ? [{ cell, name }] : []
+			})
+			const column = near.filter(({ cell }) => Math.abs(middle(cell) - middle(pair)) < 1.5 * pair.size)
+			const referee = column.filter(({ cell }) => cell.y < pair.y).pop()
+			if (!referee) continue
+			const beside = (y: number) => near.find(({ cell }) => cell.x0 > pair.x1 && Math.abs(cell.y - y) < pair.size)?.name
+			const found: MatchOfficials = { referee: referee.name, assistant1: both[0], assistant2: both[1] }
+			const rest = { fourth: column.find(({ cell }) => cell.y > pair.y)?.name, var: beside(referee.cell.y), avar: beside(pair.y) }
+			for (const role of ['fourth', 'var', 'avar'] as const) if (rest[role]) found[role] = rest[role]
+			return found
+		}
+		return {}
 	}
 
 	stadium(home: string | null): string | null {
@@ -142,7 +172,7 @@ export class Facts {
 		return title && isPersonName(title) && !isKnownTeam(title) ? title : null
 	}
 
-	competition(): string | null {
+	competition(file = ''): string | null {
 		const said = this.first('competition', (value) => (/\p{L}{3}/u.test(value) ? value : null))
 		let name = said ? inPortuguese(said, said) : null
 		// "Liga Portugal Betclic - Ronda 15".
@@ -160,6 +190,10 @@ export class Facts {
 			beside = mine?.stage ?? null
 		}
 		const stage = beside ?? this.stage()
+		// Only a picture says it, but the file has its name: "Liga_3_Placard_SCC_CDM.pdf".
+		const plain = fold(file.replace(/[^\p{L}\p{N}]+/gu, ' '))
+		const filed = name ? null : COMPETITION.exec(plain)?.[0]
+		if (filed) name = inPortuguese(filed, filed.toLocaleUpperCase('pt-PT'))
 		if (!name) return stage
 		if (!stage || fold(name).includes(fold(stage)) || /jornada|final/.test(fold(name))) return name
 		return /jornada/.test(stage) ? `${name}, ${stage}` : `${stage}, ${name}`
@@ -194,9 +228,11 @@ export class Facts {
 		let guess: { home: string; away: string } | null = null
 		for (const row of this.rows) {
 			if (row.some(({ label }) => label !== null && label !== 'other')) continue
+			// "13.ª Jornada · SC Covilhã x CD Mafra".
+			const cells = row.filter(({ text }) => VERSUS.test(text) || !(COMPETITION.test(fold(text)) || DATE.test(fold(text)) || stageOf(text, false)))
 			// "Rio Ave vs SL Benfica 21/12/2026 | Futebol".
-			const text = cleanText(row.map(({ text: some }) => some).join(' ')).replace(/\s+\(?\d{1,2}[/.]\d{1,2}[/.](?:20)?\d{2}\b.*$/, '')
-			const match = /^(.{2,50}?)\s+(?:(vs?\.?|x|×)|[-–]|\(?\d{1,2}\)?\s*[-–x:]\s*\(?\d{1,2}\)?)\s+(.{2,50})$/iu.exec(text)
+			const text = cleanText(cells.map(({ text: some }) => some).join(' ')).replace(/\s+\(?\d{1,2}[/.]\d{1,2}[/.](?:20)?\d{2}\b.*$/, '')
+			const match = VERSUS.exec(text)
 			if (!match) continue
 			const [home, away] = [bareTeam(match[1]), bareTeam(match[3])]
 			if (!given.every((team) => sameTeam(team, home) || sameTeam(team, away))) continue
@@ -213,7 +249,12 @@ export class Facts {
 			.flat()
 			.filter(
 				({ label, cell, text }) =>
-					label === null && cell.page === top.page && cell.y < top.y - 0.3 * top.size && overlap(cell, column) > 0 && /\p{L}{2}/u.test(text),
+					label === null &&
+					!STADIUM.test(fold(text)) &&
+					cell.page === top.page &&
+					cell.y < top.y - 0.3 * top.size &&
+					overlap(cell, column) > 0 &&
+					/\p{L}{2}/u.test(text),
 			)
 			.reverse()
 			.slice(0, 8)
@@ -229,6 +270,11 @@ export class Facts {
 		return large ? bareTeam(large.text) : null
 	}
 }
+
+const OFFICIALS = new Set<LabelKey>(['referee', 'assistant1', 'assistant2', 'assistants', 'fourth', 'var', 'avar'])
+
+/** "Benfica x Porto", "Benfica 2 - 1 Porto", "Benfica - Porto". */
+const VERSUS = /^(.{2,50}?)\s+(?:(vs?\.?|x|×)|[-–]|\(?\d{1,2}\)?\s*[-–x:]\s*\(?\d{1,2}\)?)\s+(.{2,50})$/iu
 
 const DATE =
 	/\b(?:\d{1,2}[/.-]\d{1,2}[/.-](?:20)?\d{2}|\d{1,2} (?:de )?(?:jan|fev|feb|mar|abr|apr|mai|may|jun|jul|ago|aug|set|sep|out|oct|nov|dez|dec)[a-z]*\.?(?: de)? 20\d{2})\b/

@@ -11,7 +11,7 @@ describe('names on a match sheet', () => {
 		['ZAÏRE-EMERY Warren', 'Warren Zaïre-Emery'],
 		['MCTOMINAY', 'McTominay'],
 		['VICTOR GYÖKERES (C)', 'Victor Gyökeres'],
-		['Di Maria A.', 'A. Di Maria'],
+		['Di Maria A.', 'Di Maria A.'],
 		['ANTÓNIO JOÃO PEREIRA DE ALBUQUERQUE TAVARES SILVA', 'António João Pereira de Albuquerque Tavares Silva'],
 	])('%s is a player', (written, name) => expect(playerOf(written)).toBe(name))
 

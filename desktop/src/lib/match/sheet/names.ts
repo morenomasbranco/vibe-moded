@@ -135,11 +135,11 @@ export function teamOf(text: string): string {
 		.join(' ')
 }
 
-/** "A. Trubin" is Trubin, unless the team has another. */
+/** "A. Trubin" is Trubin and "João S." is João, unless the team has another. */
 export function withoutInitials(names: string[]): string[] {
-	const surname = (name: string) => name.replace(/^(?:\p{Lu}\. ?)+(?=\p{L}{2})/u, '')
-	const last = (name: string) => plainName(surname(name)).split(' ').pop()
-	return names.map((name) => (names.filter((other) => last(other) === last(name)).length === 1 ? surname(name) : name))
+	const bare = (name: string) => name.replace(/^(?:\p{Lu}\. ?)+(?=\p{L}{2})/u, '').replace(/(?<=\p{L}{2}.*) (?:\p{Lu}\. ?)+$/u, '')
+	const last = (name: string) => plainName(bare(name)).split(' ').pop()
+	return names.map((name) => (names.filter((other) => last(other) === last(name)).length === 1 ? bare(name) : name))
 }
 
 export function sameTeam(a: string | null | undefined, b: string | null | undefined) {
