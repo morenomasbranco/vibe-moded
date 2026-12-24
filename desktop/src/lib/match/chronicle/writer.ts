@@ -64,6 +64,11 @@ const shared = (a: Set<string>, b: Set<string>) => {
 	return count
 }
 
+/** From this many words on a sentence is a long one, and one of those is enough for a paragraph. */
+const LONG = 19
+
+const isLong = (sentence: string) => sentence.split(' ').length >= LONG
+
 /** "ao minuto 23" and "ao minuto 71" are the same turn of phrase. */
 const shapeOf = (option: string) => option.replace(/\d+/gu, '#')
 
@@ -104,7 +109,11 @@ function lowerStart(template: string) {
 
 /** One paragraph being written. Nothing reaches the memory until `finish`. */
 export class Draft {
+	/** Words to leave free for what comes last and cannot be left out. */
+	reserved = 0
 	private readonly picked: Rendered[] = []
+	/** What ties each of them to the one before, when the two make one sentence. */
+	private readonly joints: string[] = []
 	private readonly options = new Set<string>()
 	private readonly marks: string[] = []
 	private readonly key: number
@@ -130,11 +139,21 @@ export class Draft {
 	}
 
 	get text() {
-		return this.picked.map(({ text }) => text).join(' ')
+		return this.picked.reduce((before, { text }, at) => {
+			const joint = this.joints[at]
+			if (!before) return text
+			return joint ? before.slice(0, -1) + joint + text[0].toLocaleLowerCase('pt-PT') + text.slice(1) : `${before} ${text}`
+		}, '')
 	}
 
 	get words() {
 		return this.text.split(/\s+/u).filter(Boolean).length
+	}
+
+	/** The last thing said, when another can still be tied to it: a plain sentence, not made of two already. */
+	get loose() {
+		const text = this.picked[this.picked.length - 1]?.text
+		return text && !this.joints[this.picked.length - 1] && /^[^.:;?…]+\.$/u.test(text) && !isLong(text) ? text : null
 	}
 
 	get length() {
@@ -185,6 +204,7 @@ export class Draft {
 		let cost = 0
 		for (const earlier of this.picked)
 			cost += 2 * shared(stems, stemsOf(earlier.text, this.names)) + (startOf(earlier.text) === startOf(rendered.text) ? 3 : 0)
+		if (isLong(rendered.text) && this.text.split(/(?<=[.?…]) /u).some(isLong)) cost += 2
 		for (const word of UNAVOIDABLE) stems.delete(word)
 		if (!recalls) this.memory.recent.slice(-3).forEach((told, at, list) => (cost += (at === list.length - 1 ? 1 : 0.5) * shared(stems, told.stems)))
 		if (this.picked.length === 0) {
@@ -245,9 +265,10 @@ export class Draft {
 		this.marks.push(what)
 	}
 
-	add(rendered: Rendered | null) {
+	add(rendered: Rendered | null, joint = '') {
 		if (!rendered) return false
 		this.picked.push(rendered)
+		this.joints.push(joint)
 		for (const { side, ref } of rendered.refs) {
 			this.refs[side] = ref
 			this.named.add(side)
@@ -258,6 +279,7 @@ export class Draft {
 
 	dropLast() {
 		this.picked.pop()
+		this.joints.pop()
 	}
 
 	get templates() {

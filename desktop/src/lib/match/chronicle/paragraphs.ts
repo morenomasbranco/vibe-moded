@@ -22,10 +22,12 @@ export interface Context {
 
 /** Longer than this and a paragraph is a page. */
 export const MAX_WORDS = 56
+/** What a paragraph gives up when it still has to say how many were watching, or who refereed. */
+export const ROOM_FOR_LAST = 4
 
 /** A sentence more, if there is room for it; what it says decides whether it stays. */
-export function addIfRoom(draft: Draft, rendered: ReturnType<Draft['pick']>, words = MAX_WORDS) {
-	if (!draft.add(rendered)) return false
+export function addIfRoom(draft: Draft, rendered: ReturnType<Draft['pick']>, words = MAX_WORDS - draft.reserved, joint = '') {
+	if (!draft.add(rendered, joint)) return false
 	if (draft.words <= words) return true
 	draft.dropLast()
 	return false

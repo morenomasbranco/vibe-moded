@@ -5,7 +5,7 @@
 import type { MatchEvent, Side } from '../types'
 import { joinNames, numberWord } from './grammar'
 import * as play from './phrases/play'
-import { addIfRoom, refereeValue, type Context } from './paragraphs'
+import { addIfRoom, refereeValue, ROOM_FOR_LAST, type Context } from './paragraphs'
 import { elapsed, rivalOf, samePlayer, weightOf, type UnitOf } from './story'
 import type { Values } from './template'
 import { flag, menValues, minuteValues, sceneOf, spectators, standing } from './values'
@@ -131,6 +131,8 @@ const outcomeClass = ({ event }: Beat) =>
 
 export function writeSpell(draft: Draft, unit: UnitOf<'spell'>, context: Context) {
 	const { cast } = context
+	const publico = spectators(unit.attendance)
+	if (publico) draft.reserved = ROOM_FOR_LAST
 	const beats = beatsOf(unit, unit.open)
 	const attempts = beats.filter(({ kind }) => kind === 'attempt')
 	const count = (side: Side) => attempts.filter((beat) => beat.side === side).length
@@ -191,7 +193,9 @@ export function writeSpell(draft: Draft, unit: UnitOf<'spell'>, context: Context
 		}
 		if (previous?.kind === 'attempt' && samePlayer(previous.event.player, beat.event.player)) values.again = 'sim'
 		const prefix = connect(draft, unit, beat, previous, at)
-		if (prefix && previous && draft.chance(`minute${at}`) < 60) values.min = null
+		// Two attempts can share a sentence, now and then.
+		const joint = prefix && previous && !values.again ? jointFor(draft, prefix, at) : ''
+		if (prefix && previous && (draft.chance(`minute${at}`) < 60 || (joint && /^(?:Na resposta|Pouco|Logo)/u.test(prefix)))) values.min = null
 		// Stoppage time is said once.
 		else if (previous?.event.added && beat.event.added) values.min = null
 		else if (prefix && Array.isArray(values.min)) values.min = values.min.filter((phrase) => !/reatamento|parte/u.test(phrase))
@@ -201,17 +205,41 @@ export function writeSpell(draft: Draft, unit: UnitOf<'spell'>, context: Context
 		const only = /resposta|golo/u.test(prefix) ? (template: string) => /^(?:\{[?!]\w+\})*(?:‹\{min\}, ›)?\{(?:P|o T)\}/u.test(template) : undefined
 		const pick = (must: string[]) =>
 			draft.pick(beat.bank, scene, slot, { must: [...beat.must, ...must], prefix, only, insist: draft.length === 0 || beat.weight >= 6 })
+		const tied = joint
+			? draft.pick(beat.bank, scene, slot, {
+					must: beat.must,
+					prefix,
+					only: (template) => !STARTS_WITH_MINUTE.test(template) && !VERBLESS.test(template) && (only?.(template) ?? true),
+					accept: ({ text }) => /^[^.:;?…]+\.$/u.test(text) && wordsOf(text) + wordsOf(draft.loose ?? '') <= JOINED_WORDS,
+					insist: false,
+				})
+			: null
 		// Said again by the same player: the phrase that knows it, if there is one left.
-		const rendered = (values.again ? pick(['again']) : null) ?? pick([])
+		const rendered = tied ?? (values.again ? pick(['again']) : null) ?? pick([])
 		if (rendered) draft.heard(prefix)
-		if (addIfRoom(draft, rendered)) {
+		if (addIfRoom(draft, rendered, undefined, tied ? joint : '')) {
 			previous = beat
 			refereeNamed ||= rendered?.told.has('arbitro') ?? false
 		}
 	}
 	if (!overviewFirst && draft.length < 3) addOverview()
-	const publico = spectators(unit.attendance)
 	if (publico) addIfRoom(draft, draft.pick(play.ATTENDANCE, sceneOf(cast, null, { publico }), 'attendance'), 80)
+}
+
+/** Two attempts in one sentence take this many words at most. */
+const JOINED_WORDS = 30
+const wordsOf = (text: string) => text.split(' ').length
+/** Better on their own: the minute first, or no verb ("Oportunidade de…"). */
+const STARTS_WITH_MINUTE = /^(?:\{[?!]\w+\})*‹\{min\}, ›/u
+const VERBLESS = /^(?:Oportunidade|Duelo)/u
+
+/** ", e, " or "; " before "pouco depois, …"; none when the sentence before is better left alone. */
+function jointFor(draft: Draft, prefix: string, at: number) {
+	const before = draft.loose
+	if (!before || VERBLESS.test(before) || draft.chance(`joint${at}`) >= 70) return ''
+	const joints = /^(?:Do outro|Na outra)/u.test(prefix) ? [...play.JOINTS, play.CONTRAST] : play.JOINTS
+	// "Rematou, e o guarda-redes defendeu, e, pouco depois, …" goes on for ever.
+	return draft.order(joints, `joint${at}`, (joint) => joint).find((joint) => joint !== play.JOINTS[0] || !/ e \p{Ll}/u.test(before)) ?? ''
 }
 
 /** What ties a sentence to the one before: the answer, the next try, the restart. */
