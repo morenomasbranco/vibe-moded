@@ -2,7 +2,7 @@
 import type { MatchEvent, Side } from '../types'
 import type { Cast } from './cast'
 import { joinNames, numberWord } from './grammar'
-import { addIfRoom, type Context } from './paragraphs'
+import { addIfRoom, ROOM_FOR_LAST, type Context } from './paragraphs'
 import * as halves from './phrases/halves'
 import { ATTENDANCE } from './phrases/play'
 import { leaderOf, rivalOf, type State, type UnitOf } from './story'
@@ -12,6 +12,7 @@ import type { Draft } from './writer'
 
 export function writeOpening(draft: Draft, unit: UnitOf<'opening'>, { cast, voice }: Context) {
 	const publico = spectators(unit.attendance)
+	if (publico || cast.values.arbitro) draft.reserved = ROOM_FOR_LAST
 	const { score } = unit.state
 	const already = score.home + score.away > 0 ? scoreText(score) : null
 	const scene = sceneOf(cast, null, { ...cast.values, kickoff: flag(unit.kickoff), publico, placar: already })
@@ -52,6 +53,8 @@ const goalsApart = (count: number) => (count === 1 ? 'um golo' : `${numberWord(c
 export function writeHalftime(draft: Draft, unit: UnitOf<'halftime'>, context: Context) {
 	const { cast, voice } = context
 	const { state } = unit
+	const publico = spectators(unit.attendance)
+	if (publico) draft.reserved = ROOM_FOR_LAST
 	const { score, halfAttempts } = state
 	const leader = leaderOf(score)
 	const nil = score.home + score.away === 0
@@ -76,7 +79,6 @@ export function writeHalftime(draft: Draft, unit: UnitOf<'halftime'>, context: C
 	const found = verdict()
 	if (found) addIfRoom(draft, draft.pick(found[0], sceneOf(cast, found[1], values), 'verdict'))
 	if (!found || draft.chance('image') < 40) addIfRoom(draft, draft.pick(voice.half, sceneOf(cast, leader, values), 'image'))
-	const publico = spectators(unit.attendance)
 	if (publico) addIfRoom(draft, draft.pick(ATTENDANCE, sceneOf(cast, null, { publico }), 'attendance'), 80)
 }
 
@@ -177,6 +179,8 @@ export function endingValues(state: State, ending: Ending, cast: Cast): Values {
 export function writeFulltime(draft: Draft, unit: UnitOf<'fulltime'>, context: Context) {
 	const { cast } = context
 	const { state } = unit
+	const publico = spectators(unit.attendance)
+	if (publico) draft.reserved = ROOM_FOR_LAST
 	const ending = endingOf(state)
 	const { winner, byShootout, decider, late, figure } = ending
 	const values = { ...endingValues(state, ending, cast), ...placeValues(cast, context) }
@@ -235,7 +239,6 @@ export function writeFulltime(draft: Draft, unit: UnitOf<'fulltime'>, context: C
 	let given = 0
 	const most = draft.chance('two reasons') < 45 ? 2 : 1
 	for (const [applies, tell] of reasons) if (applies && given < most && tell()) given++
-	const publico = spectators(unit.attendance)
 	if (publico) addIfRoom(draft, draft.pick(ATTENDANCE, sceneOf(cast, null, { publico }), 'attendance'), 80)
 }
 

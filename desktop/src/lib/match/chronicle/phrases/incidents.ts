@@ -27,6 +27,9 @@ export const DISALLOWED = [
 	'{?var}Vistas as imagens, golo anulado {ao T}‹, {min}›.',
 	'Houve bola na baliza‹ {min}›, mas não houve golo: lance anulado.',
 	'‹{min}, ›um golo foi anulado e o resultado ficou como estava.',
+	'‹{min}, ›{P} ainda meteu a bola na baliza {do R}, mas o lance {do T} foi anulado e o marcador ficou onde estava.',
+	'{?var}{P} marcou‹ {min}› e {o T} já [contava|contavam] com o golo, mas o VAR foi rever o lance e mandou apagar tudo.',
+	'{o T} [chegou|chegaram] a pôr a bola na baliza {do R}‹ {min}›, mas o golo não foi validado e ficou tudo como estava.',
 ]
 
 export const DISALLOWED_AFTER = [
@@ -68,6 +71,9 @@ export const PENALTY_MISSED = [
 	'{?post}‹{min}, ›uma grande penalidade a favor {do T} acabou no ferro.',
 	'Penálti para {o T}‹, {min}›, e nem assim houve golo.',
 	'Houve uma grande penalidade‹ {min}›, mas não houve golo.',
+	'{?saved}‹{min}, ›{o T} [teve|tiveram] uma grande penalidade a favor e coube a {P} batê-la, mas <o|a> guarda-redes {do R} levou a melhor no duelo.',
+	'{?saved}‹{min}, ›{o T} [entregou|entregaram] a {P} uma grande penalidade que parecia meio golo, mas {Q} encarregou-se de defender a outra metade.',
+	'‹{min}, ›{P} teve à frente uma grande penalidade a favor {do T}, mas a bola saiu {destino} e o marcador não se mexeu.',
 ]
 
 export const PENALTY_BY_VAR = [
@@ -111,6 +117,8 @@ export const RED_CARD = [
 	'{P} viu o cartão vermelho‹ {min}› e saiu mais cedo.',
 	'{arbitro} puxou do vermelho‹ {min}› e {P} deixou {o T} com {jogadores} em campo.',
 	'‹{min}, ›{arbitro} mandou {P} para o balneário. {o T} [ficou|ficaram] com {jogadores}.',
+	'‹{min}, ›{P} viu o cartão vermelho, e {o T} [teve|tiveram] de refazer as contas para jogar o que faltava com {jogadores}.',
+	'{?second}{P} já tinha um cartão amarelo, viu o segundo‹ {min}› e foi mais cedo para o balneário, deixando {o T} com {jogadores}.',
 ]
 
 /** Shown only after the pictures were seen. */

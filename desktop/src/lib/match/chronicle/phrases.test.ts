@@ -18,7 +18,17 @@ function phrasesOf(bank: unknown): string[] {
 }
 
 const { MANNER, ASSIST: _assist, ...details } = goalDetails
-const { SHOT_MANNER, REPLY: _reply, FOLLOW: _follow, LATER: _later, AFTER_CONCEDING: _after, SECOND_HALF_STARTS: _starts, ...spells } = play
+const {
+	SHOT_MANNER,
+	REPLY: _reply,
+	FOLLOW: _follow,
+	LATER: _later,
+	JOINTS: _joints,
+	CONTRAST: _contrast,
+	AFTER_CONCEDING: _after,
+	SECOND_HALF_STARTS: _starts,
+	...spells
+} = play
 const voices = VOICES.map(({ name: _name, ...voice }) => voice)
 const SENTENCES = [goals, details, incidents, spells, halves, voices].flatMap(phrasesOf)
 const HEADLINES = Object.entries(headlines).flatMap(([name, bank]) => phrasesOf(bank).map((text) => ({ text, title: !name.startsWith('LEAD') })))

@@ -79,6 +79,7 @@ export const HOW_ASSISTED: Partial<Record<Manner, string[]>> = {
 
 export const HOW: Record<Manner, string[]> = {
 	penalty: [
+		'Na marca dos onze metros há tempo para pensar em tudo, mas o remate não mostrou dúvidas nenhumas.',
 		'Da marca dos onze metros, não houve tremideira.',
 		'A grande penalidade foi convertida sem cerimónias.',
 		'Frente a frente com o guarda-redes, na marca de penálti, levou a melhor.',
@@ -86,18 +87,21 @@ export const HOW: Record<Manner, string[]> = {
 		'Onze metros, um remate, um golo.',
 	],
 	header: [
+		'A bola vinha pelo ar e pelo ar seguiu, com um cabeceamento que só parou no fundo das redes.',
 		'Foi de cabeça, e com a cabeça no sítio.',
 		'O cabeceamento não deu hipóteses <ao|à> guarda-redes.',
 		'O golpe de cabeça levou a bola ao sítio certo.',
 		'Cabeceou e resolveu.',
 	],
 	freeKick: [
+		'Um livre é meia oportunidade e meia ameaça, e este cumpriu as duas metades sem deixar nada por fazer.',
 		'O livre saiu com conta, peso e medida.',
 		'A bola parada fez mexer o marcador.',
 		'Foi de livre, num remate que não pediu recarga.',
 		'Livre bem batido, guarda-redes batid<o|a>.',
 	],
 	longRange: [
+		'A distância aconselhava mais um passe, mas o remate saiu de fora da área e deu razão a quem arriscou.',
 		'O remate saiu de fora da área, sem pedir licença.',
 		'De longe também se marca, e este foi de fora da área.',
 		'A distância não meteu medo: a bola partiu de fora da área e só parou nas redes.',
@@ -110,14 +114,26 @@ export const HOW: Record<Manner, string[]> = {
 		'De bicicleta: há golos que se explicam mal por palavras.',
 	],
 	counter: [
+		'A jogada nasceu num contra-ataque e já tinha acabado quando a defesa {do R} se começou a arrumar.',
 		'O contra-ataque saiu de manual.',
 		'O contra-ataque foi levado até ao fim, sem desperdício.',
 		'Nasceu num contra-ataque, dos que apanham o adversário a meio da viagem.',
 	],
-	corner: ['O lance nasceu num pontapé de canto.', 'Tudo começou num canto.', 'Foi um canto com final feliz.'],
+	corner: [
+		'Os cantos também servem para isto, e este acabou com a bola no fundo da baliza {do R}.',
+		'O lance nasceu num pontapé de canto.',
+		'Tudo começou num canto.',
+		'Foi um canto com final feliz.',
+	],
 	solo: ['A jogada foi toda individual, do princípio ao fim.', 'Resolveu por conta própria, sem pedir ajuda.', 'Foi obra individual, sem sócios.'],
-	tapIn: ['Foi só encostar.', 'O trabalho difícil estava feito; faltava encostar.', 'À boca da baliza, não havia como falhar.'],
+	tapIn: [
+		'A baliza estava tão perto que o mais difícil seria falhar, e ninguém quis correr esse risco.',
+		'Foi só encostar.',
+		'O trabalho difícil estava feito; faltava encostar.',
+		'À boca da baliza, não havia como falhar.',
+	],
 	chip: [
+		'<O|A> guarda-redes ainda viu a bola passar por cima, mas daí já só se podia acompanhar a viagem até às redes.',
 		'O chapéu saiu à medida da cabeça do guarda-redes.',
 		'Um chapéu, e dos que assentam bem.',
 		'Por cima do guarda-redes, com a delicadeza que o lance pedia.',
@@ -149,6 +165,7 @@ export const ASSISTED = [
 	'Antes do golo, o passe: foi de {Q}.',
 	'{Q} serviu, e serviu bem.',
 	'Parte da conta deve ser apresentada a {Q}, que fez o passe.',
+	'Antes do remate houve um passe que fez metade do trabalho, e esse foi de {Q}.',
 ]
 
 export const BRACE = [
@@ -160,6 +177,7 @@ export const BRACE = [
 	'{P} tomou-lhe o gosto: segundo golo no jogo.',
 	'Para {P}, um golo nunca vem só.',
 	'{P} já tinha marcado e voltou a fazê-lo.',
+	'Quem marca uma vez fica com vontade de repetir, e {P} chegou ao segundo golo da conta pessoal.',
 ]
 
 export const HAT_TRICK = [
@@ -203,6 +221,7 @@ export const SUBSTITUTE = [
 	'Do banco também se marca: {P} tinha entrado‹ {entrada}›.',
 	'{P} tinha começado o jogo sentad<o|a>.',
 	'O golo veio do banco, de onde {P} tinha saído‹ {entrada}›.',
+	'{P} tinha começado o jogo no banco, e bastou-lhe entrar‹ {entrada}› para o jogo dar por <ele|ela>.',
 ]
 export const SUBSTITUTE_AT_ONCE = [
 	'{P} tinha acabado de entrar.',
@@ -218,12 +237,14 @@ export const BEFORE_BREAK = [
 	'Um golo destes, à porta do balneário, vale por dois.',
 	'{o R} [R ia|iam] ter com que se entreter no balneário.',
 	'O descanso ia saber melhor {ao T}.',
+	'Com o descanso à porta, {o R} [R ficava|ficavam] com o intervalo inteiro para pensar no assunto.',
 ]
 export const AFTER_BREAK = [
 	'O intervalo fez bem {ao T}.',
 	'Ainda havia quem estivesse a regressar ao lugar.',
 	'{o T} [voltou|voltaram] do balneário com a lição estudada.',
 	'A segunda parte mal tinha arrancado.',
+	'Quem se demorou ao intervalo perdeu o golo, porque a segunda parte ainda mal tinha começado.',
 ]
 
 /** T plays with fewer; R plays with fewer. */
@@ -231,6 +252,7 @@ export const WITH_FEWER = [
 	'E tudo isto com {jogadores} em campo.',
 	'Com {jogadores} em campo, vale a dobrar.',
 	'{o T} já [jogava|jogavam] com {jogadores}, convém lembrar.',
+	'Jogar com {jogadores} costuma dar para defender, mas {o T} [encontrou|encontraram] maneira de fazer mais do que isso.',
 ]
 export const AGAINST_FEWER = [
 	'{o T} [soube|souberam] tirar partido da superioridade numérica.',
@@ -244,6 +266,7 @@ export const DESERVED = [
 	'{o T} já [tinha|tinham] ameaçado.',
 	'Tantas vezes foi o cântaro à fonte…',
 	'Os avisos já tinham sido dados.',
+	'{o T} já [andava|andavam] a rondar a baliza, e o golo só veio pôr isso por escrito.',
 ]
 
 /** The other team had: a goal against the run of play. */

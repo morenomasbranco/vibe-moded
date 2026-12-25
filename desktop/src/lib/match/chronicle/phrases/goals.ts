@@ -28,6 +28,11 @@ export const OPENER = [
 	'‹{min}, ›o marcador funcionou pela primeira vez, a favor {do T}.',
 	'O primeiro golo da partida pertenceu {ao T}‹ e surgiu {min}›.',
 	'{o T} [abriu|abriram] o ativo‹ {min}› e [passou|passaram] a jogar em vantagem.',
+	'‹{min}, ›{P} marcou‹ {como}›‹, {assist}›, e {o T} [passou|passaram] para a frente de um jogo que ainda não tinha saído do zero.',
+	'O marcador pedia um golo, e foi {P} quem lho deu‹, {min}›‹, {como}›‹, {assist}›, para pôr {o T} em vantagem.',
+	'{?held}Foram precisos {m} minutos para o jogo sair do zero, mas {P} acabou por encontrar o caminho‹, {assist},› e deu vantagem {ao T}.',
+	'{?held}O nulo ainda fez por durar, mas {P} tratou dele‹ {como}›‹ {min}›‹, {assist},› e deixou {o T} a jogar com o resultado a favor.',
+	'‹{min}, ›{o T} [chegou|chegaram] ao golo‹ {como}› e [passou|passaram] para a frente de um encontro que até aí só conhecia o zero.',
 ]
 
 /** In the first six minutes. */
@@ -42,6 +47,8 @@ export const EARLY_OPENER = [
 	'‹{min}, ›{P} despachou as formalidades: golo {do T} e nulo desfeito.',
 	'Ainda se aqueciam os motores e {o T} já [ganhava|ganhavam]: o golo surgiu‹ {min}›‹, {como}›.',
 	'Golo madrugador {do T}‹, {min}›, e o plano {do R} a pedir revisão imediata.',
+	'Ainda havia quem procurasse o lugar quando {P} marcou‹ {como}›‹ {min}›‹, {assist},› e deixou {o T} em vantagem com quase tudo por jogar.',
+	'Bastaram poucos minutos para {o T} [chegar|chegarem] ao golo: {P} marcou‹ {como}›‹ {min}›‹, {assist},› e obrigou {o R} a fazer contas mais cedo do que [R queria|queriam].',
 ]
 
 /** After the hour and a quarter, still 0-0. */
@@ -54,6 +61,8 @@ export const LATE_OPENER = [
 	'Paciência recompensada. ‹{min}, ›{P} desatou o nó‹, {assist}›, e {o T} [saltou|saltaram] para a frente.',
 	'O nulo já se julgava dono do jogo quando {o T} [marcou|marcaram]‹ {como}›‹, {min}›.',
 	'O golo tardou, mas chegou‹ {min}›, e chegou para {o T}.',
+	'Quando já toda a gente se ia habituando ao zero, {P} marcou‹ {como}›‹ {min}›‹, {assist},› e deu {ao T} a vantagem que tanto tinha custado a aparecer.',
+	'O jogo parecia decidido a acabar como tinha começado, mas {P} foi de outra opinião‹ {min}›‹, {assist},› e pôs {o T} na frente.',
 ]
 
 /** A goal down, level again. */
@@ -74,6 +83,9 @@ export const EQUALIZER = [
 	'{o T} [chegou|chegaram] ao empate‹ {min}›‹, {como}›, e o jogo voltou ao princípio.',
 	'A vantagem {do R} desfez-se‹ {min}›. Golo {do T} e {placar} no marcador.',
 	'Empate {do T}‹, {min}›. Voltava tudo a estar em aberto.',
+	'{o T} não se [conformou|conformaram] com a desvantagem e [chegou|chegaram] ao empate por {P}‹, {min}›‹, {como}›‹, {assist}›, para deixar o jogo outra vez à espera de dono.',
+	'A vantagem {do R} resistiu até {P} marcar‹ {como}›‹, {min}›‹, {assist}›, e com o {placar} voltou tudo ao ponto de partida.',
+	'‹{min}, ›{P} marcou‹ {como}›‹, {assist}›, desfez a vantagem {do R} e devolveu ao marcador o equilíbrio que {o T} [procurava|procuravam].',
 ]
 
 /** Within five minutes of conceding. */
@@ -87,6 +99,7 @@ export const QUICK_EQUALIZER = [
 	'Sol de pouca dura para {o R}. ‹{min}, ›{P} marcou‹ {como}› e {o T} [voltou|voltaram] a respirar.',
 	'A alegria {do R} foi curta: {o T} [empatou|empataram] pouco depois‹, {min}›.',
 	'{o T} [respondeu|responderam] na volta do correio‹, {min}›, e o empate regressou ao marcador.',
+	'{o R} mal [R teve|tiveram] tempo de saborear a vantagem, porque {P} marcou‹ {min}›‹, {como}›‹, {assist}›, e {o T} [empatou|empataram] a partida quase de seguida.',
 ]
 
 /** From the 85th minute. */
@@ -99,6 +112,7 @@ export const LATE_EQUALIZER = [
 	'Faltava pouco, mas não faltava tudo: ‹{min}, ›{P} empatou‹, {assist}›, e {o T} [recusou|recusaram] a derrota.',
 	'Até ao lavar dos cestos é vindima, e {o T} [empatou|empataram] a partida‹ {min}›‹, {como}›.',
 	'Faltava pouco, mas não faltava tudo: {o T} [chegou|chegaram] ao {placar}‹ {min}›.',
+	'A derrota {do T} já parecia coisa assente, mas {P} marcou‹ {como}›‹ {min}›‹, {assist},› e deixou tudo empatado.',
 ]
 
 /** Was behind, now in front. */
@@ -114,6 +128,7 @@ export const COMEBACK = [
 	'Reviravolta consumada‹ {min}›: {o T} [marcou|marcaram]‹ {como}› e [passou|passaram] a ganhar.',
 	'A cambalhota no marcador ficou completa‹ {min}›, com novo golo {do T}.',
 	'{o T} [deu|deram] a volta ao texto‹, {min}›, e o {placar} dizia tudo.',
+	'{o T}, que [tinha|tinham] estado a perder, [completou|completaram] a reviravolta‹ {min}›, com {P} a marcar‹ {como}›‹, {assist},› e a deixar {o R} do lado errado do resultado.',
 ]
 
 /** Level after having led, and in front again. */
@@ -127,6 +142,7 @@ export const REGAIN = [
 	'‹{min}, ›{P} recolocou {o T} na frente‹, {assist}›, num marcador que não parava quieto.',
 	'{o T} [voltou|voltaram] à frente do marcador‹ {min}›‹, {como}›.',
 	'O empate durou o que durou: ‹{min}, ›{o T} [recuperou|recuperaram] a vantagem.',
+	'O empate não chegou a criar raízes: ‹{min}, ›{P} marcou‹ {como}›‹, {assist}›, e {o T} [voltou|voltaram] a ter a vantagem que já [tinha|tinham] deixado fugir.',
 ]
 
 /** From the 86th minute, breaking a tie. */
@@ -140,6 +156,7 @@ export const LATE_LEAD = [
 	'Tarde, mas a boas horas para {o T}. ‹{min}, ›{P} fez o {placar}‹, {assist}›.',
 	'Já se faziam contas ao empate quando {o T} [marcou|marcaram]‹ {como}›‹, {min}›: {placar}.',
 	'Tarde, mas a boas horas: {o T} [chegou|chegaram] à vantagem‹ {min}›.',
+	'Quando o empate já parecia coisa assente, {P} marcou‹ {como}›‹ {min}›‹, {assist},› e deixou {o T} a ganhar com muito pouco por jogar.',
 ]
 
 /** 1-0 → 2-0. */
@@ -155,6 +172,8 @@ export const SECOND = [
 	'‹{min}, ›nova machadada {do T}: {P} marcou‹, {assist}›, e a distância passou a dois golos.',
 	'‹{min}, ›{o T} [voltou|voltaram] a marcar‹ {como}› e [dobrou|dobraram] a vantagem.',
 	'O segundo {do T} chegou‹ {min}›‹, {como}›, e com ele outra tranquilidade.',
+	'‹{min}, ›{P} marcou‹ {como}›‹, {assist}›, e {o T} [passou|passaram] a ter dois golos de avanço e um jogo bem mais fácil de gerir.',
+	'A vantagem mínima deixa sempre espaço para dúvidas, e {P} tratou de as encurtar‹ {min}›‹, {assist}›, ao fazer‹ {como}› o segundo {do T}.',
 ]
 
 /** A lead of one that becomes two, when the other team has scored as well. */
@@ -167,6 +186,7 @@ export const CUSHION = [
 	'{?hadTwo}{o T} [repôs|repuseram] os dois golos de diferença‹ {min}›, por {P}‹, {como}›.',
 	'{o T} [passou|passaram] a ter dois golos de avanço‹ {min}›‹, {como}›: {placar}.',
 	'‹{min}, ›novo golo {do T}‹, {como}›, e uma margem mais confortável: {placar}.',
+	'Com o golo de {P}‹, {min}›‹, {como}›‹, {assist}›, {o T} [passou|passaram] a ter dois de avanço, e {o R} [R ficou|ficaram] com o dobro do trabalho pela frente.',
 ]
 
 /** Three ahead or more. */
@@ -184,6 +204,8 @@ export const ROUT = [
 	'‹{min}, ›{o T} [marcou|marcaram] o {ordinal}‹ {como}› e o resultado subiu para {placar}.',
 	'E vão {conta}. {o T} não [levantou|levantaram] o pé e [voltou|voltaram] a marcar‹ {min}›.',
 	'Mais um para a conta {do T}‹, {min}›: {placar}.',
+	'‹{min}, ›{P} marcou‹ {como}›‹, {assist},› e juntou mais um golo {do T} a uma conta que já ia pesada para {o R}: {placar}.',
+	'Com o jogo bem encaminhado, {o T} não [quis|quiseram] ficar por ali, e {P} fez o {placar}‹ {min}›‹, {como}›‹, {assist}›.',
 ]
 
 /** Behind by one after it. */
@@ -198,6 +220,8 @@ export const REDUCE = [
 	'{P} acendeu uma luz ao fundo do túnel {do T}‹ {min}›‹, {como}›: {placar}.',
 	'‹{min}, ›{o T} [reduziu|reduziram] para {placar}‹ {como}› e [relançou|relançaram] o encontro.',
 	'O jogo voltou a ter corda‹ {min}›, com o golo {do T}: {placar}.',
+	'‹{min}, ›{P} marcou‹ {como}› para {o T}‹, {assist}›, e um jogo que parecia bem encaminhado para {o R} voltou a ter dois candidatos.',
+	'{o T} ainda [tinha|tinham] uma palavra a dizer: {P} marcou‹ {min}›‹, {como}›‹, {assist}›, e a desvantagem encolheu para um golo.',
 ]
 
 /** Still two or more behind. */
@@ -208,6 +232,7 @@ export const REDUCE_FAR = [
 	'{P} ainda reduziu para {o T}‹ {min}›‹, {como}›. {placar}.',
 	'‹{min}, ›{o T} [reduziu|reduziram] para {placar}‹ {como}›, sem que o jogo mudasse de mãos.',
 	'{o T} ainda [marcou|marcaram]‹ {min}›‹, {como}›, mas a montanha continuava alta: {placar}.',
+	'{P} marcou‹ {como}›‹ {min}›‹, {assist},› e deu {ao T} uma razão para continuar a tentar, ainda que o {placar} deixasse uma subida íngreme pela frente.',
 ]
 
 /** The first one of a team already well beaten, near the end. */
@@ -218,6 +243,7 @@ export const CONSOLATION = [
 	'{P} ainda assinou o golo de honra {do T}‹ {min}›‹, {assist}›.',
 	'{o T} [chegou|chegaram] ao golo de honra‹ {min}›‹, {como}›.',
 	'Fraca consolação para {o T}, que [marcou|marcaram] o seu golo‹ {min}›: {placar}.',
+	'O resultado já pouco podia mudar, mas {P} ainda marcou‹ {min}›‹, {como}›‹, {assist}›, para que {o T} não [saísse|saíssem] do jogo em branco.',
 ]
 
 /** P is of R and put it in the wrong net; T benefits. */
@@ -230,6 +256,7 @@ export const OWN_GOAL = [
 	'‹{min}, ›um autogolo {do R} fez o {placar} e deixou {o T} a sorrir.',
 	'O golo {do T} teve ajuda alheia‹, {min}›: autogolo {do R} e {placar} no marcador.',
 	'Infelicidade {do R}‹, {min}›, com a bola a entrar na própria baliza. {o T} [agradeceu|agradeceram]: {placar}.',
+	'‹{min}, ›{P} meteu a bola na própria baliza e fez um golo que {o T} [agradeceu|agradeceram] sem [ter|terem] de o assinar: {placar}.',
 ]
 
 /** When nothing above is left: plain, and always right. */

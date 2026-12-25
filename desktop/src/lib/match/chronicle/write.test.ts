@@ -53,6 +53,25 @@ describe('writeChronicle', () => {
 		expect(faults.slice(0, 20)).toEqual([])
 	})
 
+	it('mixes short sentences with longer ones', () => {
+		const lengths: number[] = []
+		let tied = 0
+		for (let seed = 1; seed <= 200; seed++) {
+			const { setup, analysis } = randomMatch(seed)
+			for (const { text } of writeChronicle(analysis, setup, { seed, rerolls: {} }).paragraphs) {
+				const sentences = sentencesOf(text)
+				lengths.push(...sentences.map(wordsOf))
+				tied += sentences.filter((sentence) => /, e, |; (?:do|na|em|pouco|logo|mais|já) |, enquanto, /u.test(sentence)).length
+			}
+		}
+		const share = (from: number, to: number) => lengths.filter((length) => length >= from && length <= to).length / lengths.length
+		expect(share(1, 12)).toBeGreaterThan(0.45)
+		expect(share(18, 40)).toBeGreaterThan(0.1)
+		expect(share(18, 40)).toBeLessThan(0.3)
+		expect(Math.max(...lengths)).toBeLessThanOrEqual(40)
+		expect(tied).toBeGreaterThan(20)
+	})
+
 	it('does not touch what is written when more happens', () => {
 		const changed: string[] = []
 		for (let seed = 1; seed <= 60; seed++) {

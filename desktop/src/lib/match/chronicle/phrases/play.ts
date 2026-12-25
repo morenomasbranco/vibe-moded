@@ -32,6 +32,8 @@ const POST = [
 	'‹{min}, ›{o T} [atirou|atiraram] uma bola ao ferro.',
 	'Os ferros também jogam: ‹{min}, ›negaram o golo {ao T}.{!linked}',
 	'{o R} [R teve|tiveram] no ferro um aliado‹ {min}›, a remate {do T}.',
+	'‹{min}, ›{P} rematou‹ {como}› e já devia ter o festejo preparado, mas o ferro meteu-se ao caminho e a baliza {do R} continuou por abrir.{?nil}{!linked}',
+	'‹{min}, ›{o T} só não [festejou|festejaram] porque o remate de {P} acertou no ferro, que nestas coisas não toma partido.',
 ]
 
 const SAVED = [
@@ -60,7 +62,10 @@ const SAVED = [
 	'‹{min}, ›a baliza {do R} tinha dono, e {P} ficou a sabê-lo.',
 	'{P} encontrou <o|a> guarda-redes {do R} no caminho do golo‹, {min}›.',
 	'‹{min}, ›o golo de {P} ficou nas intenções: defendeu <o|a> guarda-redes {do R}.',
-	'‹{min}, ›{P} quis marcar‹ {como}›, <o|a> guarda-redes não quis sofrer.',
+	'‹{min}, ›{P} quis marcar‹ {como}›; <o|a> guarda-redes não quis sofrer.',
+	'‹{min}, ›{P} rematou‹ {como}› com a baliza na mira, mas <o|a> guarda-redes {do R} estava no sítio certo e não deixou a bola passar.',
+	'{P} bem tentou mexer no marcador‹ {min}›‹, {como}›, mas {Q} segurou o resultado com uma defesa que valeu quase tanto como um golo.',
+	'‹{min}, ›{o T} [chegou|chegaram] à baliza {do R} com um remate que levava boa direção, mas <o|a> guarda-redes não deixou que passasse dali.',
 ]
 
 const WIDE = [
@@ -77,6 +82,9 @@ const WIDE = [
 	'{o T} [rematou|remataram] ao lado‹ {min}›.',
 	'Um remate {do T}‹, {min},› saiu ao lado.',
 	'‹{min}, ›{o T} [visou|visaram] a baliza {do R}, mas sem pontaria.',
+	'‹{min}, ›{P} não pensou duas vezes e rematou‹ {como}›, mas a bola seguiu outro caminho e saiu ao lado da baliza {do R}.',
+	'Não foi por falta de vontade que {P} ficou sem marcar‹ {min}›: rematou‹ {como}›, mas a bola preferiu passar ao lado.',
+	'‹{min}, ›{o T} [chegou|chegaram] à zona de remate com boas intenções, mas faltou pontaria e a bola perdeu-se ao lado.',
 ]
 
 const OVER = [
@@ -92,6 +100,8 @@ const OVER = [
 	'‹{min}, ›{o T} [rematou|remataram] por cima.',
 	'Um remate {do T}‹, {min},› passou por cima da baliza.',
 	'A baliza {do R} viu passar por cima um remate {do T}‹ {min}›.',
+	'{P} rematou‹ {como}›‹, {min}›, com força a mais ou jeito a menos, e a bola passou por cima da baliza {do R}.',
+	'‹{min}, ›{o T} [rematou|remataram] com vontade de mexer no marcador, mas a bola subiu mais do que a conta e passou por cima.',
 ]
 
 const BLOCKED = [
@@ -104,6 +114,7 @@ const BLOCKED = [
 	'{?again}{P} voltou a tentar‹ {min}› e voltou a esbarrar na defesa.',
 	'A defesa {do R} bloqueou um remate {do T}‹ {min}›.',
 	'‹{min}, ›{o T} [rematou|remataram] contra a muralha {do R}.',
+	'‹{min}, ›{P} ainda rematou‹ {como}›, mas a defesa {do R} já tinha fechado o caminho e a bola não chegou à baliza.',
 ]
 
 /** Nobody said where it went. */
@@ -120,6 +131,7 @@ const ANY = [
 	'{o T} [tentou|tentaram] a sorte‹ {min}›‹, {como}›.',
 	'‹{min}, ›{o T} [rematou|remataram]‹ {como}›, sem que o marcador desse por isso.',
 	'Houve remate {do T}‹ {min}›.',
+	'‹{min}, ›{P} rematou‹ {como}› à procura de um golo que mudasse a conversa, mas a conversa ficou como estava.',
 ]
 
 export const SHOTS: Record<ShotOutcome | 'any', string[]> = { post: POST, saved: SAVED, wide: WIDE, over: OVER, blocked: BLOCKED, any: ANY }
@@ -143,6 +155,9 @@ export const CHANCES = [
 	'{o T} [ameaçou|ameaçaram]‹ {min}›, sem concretizar.',
 	'‹{min}, ›{o T} [dispôs|dispuseram] de uma boa ocasião.',
 	'Oportunidade {do T}‹, {min}›, sem o final desejado.',
+	'‹{min}, ›{P} teve tudo para dar um golo {ao T}, mas a ocasião passou e o marcador não deu por nada.',
+	'‹{min}, ›{o T} [construiu|construíram] uma ocasião daquelas que costumam dar golo, mas desta vez ficou tudo na mesma.',
+	'{P} esteve a um passo de marcar‹ {min}›, num lance que só deixou {o R} respirar fundo quando o perigo passou.',
 ]
 
 /** Two of T in a row that came to the same: {P} and {P2}. */
@@ -169,6 +184,10 @@ export const PAIRS: Record<'saved' | 'missed' | 'other', string[]> = {
 export const REPLY = ['Do outro lado, ', 'Na resposta, ', 'Em sentido contrário, ', 'Na outra baliza, ']
 export const FOLLOW = ['Pouco depois, ', 'Logo a seguir, ', 'Pouco tempo volvido, ']
 export const LATER = ['Mais tarde, ', 'Mais à frente, ', 'Já depois disso, ']
+/** Makes one sentence of two, before any of the above: "…ao lado, e, pouco depois, …". */
+export const JOINTS = [', e, ', '; ']
+/** Only before what the other team did meanwhile. */
+export const CONTRAST = ', enquanto, '
 /** The first sentence after a goal suffered; after the interval. */
 export const AFTER_CONCEDING = ['Na resposta ao golo, ', 'Ainda no rescaldo do golo, ', 'Depois do golo sofrido, ']
 export const SECOND_HALF_STARTS = ['No regresso dos balneários, ', 'No arranque da segunda parte, ', 'Depois do descanso, ', 'Reatado o jogo, ']
@@ -181,6 +200,7 @@ export const PRESSING = [
 	'O jogo inclinava-se para a baliza {do R}.',
 	'{o T} [cheirava|cheiravam] o golo e não [largava|largavam] o osso.',
 	'{o R} [R tinha|tinham] cada vez mais trabalho a defender.',
+	'{o T} [rondava|rondavam] a baliza {do R} com insistência, e só faltava que a bola aceitasse o convite para entrar.',
 ]
 
 /** Both have: at least two attempts each. */
@@ -190,6 +210,7 @@ export const OPEN_GAME = [
 	'Havia ocasiões para os dois lados.',
 	'O jogo não parava quieto.',
 	'Não faltava trabalho junto das duas balizas.',
+	'O jogo corria de uma baliza para a outra sem pedir autorização ao meio-campo, e qualquer dos lados podia ter marcado.',
 ]
 
 export const CORNERS = [
@@ -198,6 +219,7 @@ export const CORNERS = [
 	'{o T} [foi|foram] insistindo de canto, sem desatar o nó.',
 	'De canto em canto, {o T} [ia|iam] empurrando o jogo para a área {do R}.',
 	'Os cantos {do T} acumulavam-se, à falta de melhor.',
+	'Entre um canto e o seguinte, {o T} [ia|iam] prendendo o jogo perto da baliza {do R}, à espera de que algum desse fruto.',
 ]
 
 export const YELLOW_CARD = [
@@ -231,6 +253,7 @@ export const SUBSTITUTIONS = [
 	'{o T} [refrescou|refrescaram] a equipa: entraram {lista}.',
 	'Houve sangue novo {no T}, com {lista} em campo.',
 	'{lista} entraram para dar outras pernas {ao T}.',
+	'À procura de pernas frescas para o que faltava jogar, {o T} [foi|foram] ao banco e [lançou|lançaram] {lista}.',
 ]
 
 /** P went off hurt, Q came on. */
