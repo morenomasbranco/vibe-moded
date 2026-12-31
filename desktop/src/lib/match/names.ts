@@ -81,7 +81,7 @@ export interface Cast {
 	/** What the two teams are called, by sound: matched loosely, which is safe for two names only. */
 	teamSounds: { sound: string; side: Side }[]
 	players: Record<Side, number>
-	/** Who referees: people who are named often and never play. */
+	/** Who referees and who coaches: people who are named often and never play. */
 	officials: Official[]
 	heardNames: Map<string, Variant[] | null>
 	heardTeams: Map<string, HeardTeam | null>
@@ -140,6 +140,8 @@ function officialNames(name: string): Official[] {
 /** Everybody a team can put on the pitch. */
 export const squadOf = (team: MatchTeam) => [...team.players, ...(team.bench ?? [])]
 
+const bystanders = ({ home, away, officials = {} }: MatchSetup) => [...Object.values(officials), ...[home.coach, away.coach].flatMap((coach) => coach ?? [])]
+
 /** "Estádio da Luz" → "luz"; null for one that is named after somebody. */
 function groundName(stadium: string) {
 	const match = /^(?:estadio|parque|campo) (?:do|da|de|dos|das) ((?!municipal|jogos)[a-z ]+)$/.exec(plainName(stadium))
@@ -179,7 +181,7 @@ function buildCast(setup: MatchSetup): Cast {
 		variants: [],
 		teamSounds: [],
 		players: { home: 0, away: 0 },
-		officials: Object.values(setup.officials ?? {}).flatMap(officialNames),
+		officials: bystanders(setup).flatMap(officialNames),
 		heardNames: new Map(),
 		heardTeams: new Map(),
 	}
@@ -255,8 +257,7 @@ function buildCast(setup: MatchSetup): Cast {
 let lastCast: { key: string; cast: Cast } | null = null
 
 export function setupKey(setup: MatchSetup) {
-	const officials = Object.values(setup.officials ?? {})
-	return JSON.stringify([setup.home.name, squadOf(setup.home), setup.away.name, squadOf(setup.away), setup.stadium, officials])
+	return JSON.stringify([setup.home.name, squadOf(setup.home), setup.away.name, squadOf(setup.away), setup.stadium, bystanders(setup)])
 }
 
 export function castOf(setup: MatchSetup): Cast {

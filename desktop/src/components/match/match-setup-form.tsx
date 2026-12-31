@@ -2,35 +2,41 @@ import { ArrowLeftRight, ChevronRight } from 'lucide-react'
 import { useId, type ReactNode } from 'react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible'
 import { Input } from '~/components/ui/input'
+import { Switch } from '~/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '~/components/ui/tooltip'
+import { usePersisted } from '~/lib/config-store'
 import { squadOf } from '~/lib/match/names'
 import { teamProfile } from '~/lib/match/teams'
 import type { MatchSetup, Side } from '~/lib/match/types'
+import { cn } from '~/lib/style'
 import { m } from '~/paraglide/messages.js'
 import OfficialsFields from './officials-fields'
-import { eyebrow } from './parts'
-import SheetImport from './sheet-import'
+import { eyebrow, SHOW_DETAILS } from './parts'
+import PrintImport from './print-import'
 import SquadsFields from './squads-fields'
+
+const SIDES: Side[] = ['home', 'away']
 
 interface Props {
 	setup: MatchSetup
 	onChange: (setup: MatchSetup) => void
 	disabled?: boolean
-	/** The squads are folded away unless they are what one came for. */
-	showSquads?: boolean
+	/** The match has begun: its squads are open, and a print of another match is a mistake. */
+	started?: boolean
 }
 
 /** Who plays, where and for what: the more of it is known, the better the narration is understood. */
-export default function MatchSetupForm({ setup, onChange, disabled, showSquads = false }: Props) {
+export default function MatchSetupForm({ setup, onChange, disabled, started = false }: Props) {
 	const id = useId()
 	const stadium = setup.home.name.trim() ? teamProfile(setup.home.name).stadium : null
 	const players = squadOf(setup.home).length + squadOf(setup.away).length
 
 	const rename = (side: Side, name: string) => onChange({ ...setup, [side]: { ...setup[side], name } })
+	const [showDetails, setShowDetails] = usePersisted(SHOW_DETAILS, true)
 
 	return (
 		<fieldset disabled={disabled} className="flex w-full min-w-0 flex-col gap-3 text-start">
-			<SheetImport setup={setup} onChange={onChange} />
+			<PrintImport setup={setup} onChange={onChange} started={started} />
 			<div className="grid grid-cols-[minmax(0,1fr)_2.5rem_minmax(0,1fr)] items-end gap-x-1.5">
 				<div className="space-y-1.5">
 					<label htmlFor={`${id}-home`} className={eyebrow}>
@@ -110,13 +116,38 @@ export default function MatchSetupForm({ setup, onChange, disabled, showSquads =
 						className="h-10"
 					/>
 				</div>
+				{SIDES.map((side) => {
+					const team = setup[side]
+					const name = team.name.trim()
+					return (
+						<div key={side} className="min-w-0 space-y-1.5">
+							<label htmlFor={`${id}-coach-${side}`} className={cn(eyebrow, 'block truncate')}>
+								{m.matchCoachOf({ team: name || (side === 'home' ? m.matchHome() : m.matchAway()) })}
+							</label>
+							<Input
+								id={`${id}-coach-${side}`}
+								dir="auto"
+								value={team.coach ?? ''}
+								onChange={(event) => onChange({ ...setup, [side]: { ...team, coach: event.target.value } })}
+								placeholder={m.matchOptional()}
+								autoComplete="off"
+								spellCheck={false}
+								className="h-10"
+							/>
+						</div>
+					)
+				})}
 			</div>
+			<label className="flex cursor-pointer items-center justify-between gap-3 text-[13px] text-muted-foreground">
+				{m.matchShowDetails()}
+				<Switch checked={showDetails} onCheckedChange={setShowDetails} />
+			</label>
 
 			<div className="space-y-1.5">
 				<Section
 					title={m.matchSquads()}
 					summary={players > 0 ? m.matchSquadCount({ count: String(players) }) : m.matchOptional().toLowerCase()}
-					defaultOpen={showSquads}>
+					defaultOpen={started}>
 					<SquadsFields setup={setup} onChange={onChange} />
 				</Section>
 				<Section title={m.matchOfficials()} summary={setup.officials?.referee?.trim() || m.matchOptional().toLowerCase()}>

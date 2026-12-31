@@ -70,6 +70,7 @@ task setup target=$TRIPLE {
     if $1 contains linux { gst-plugin $1 }
     # The same for the speech helper, built from source on every setup (one Swift file).
     if $1 contains apple-darwin { speech-helper $1 }
+    ocr-models
 
     mkdir $bin
     # Linux ships the server alone; every other target gets ffmpeg beside it, so
@@ -130,6 +131,27 @@ task speech-helper target=$TRIPLE {
     xcrun swiftc -O -parse-as-library -target $swift_target desktop/src-tauri/speech-helper/main.swift -o $bin/zz-speech-$1
     chmod 755 $bin/zz-speech-$1
     echo "built zz-speech-$1"
+}
+
+# Fetch the two models that read a print of a match (desktop/src-tauri/src/ocr).
+task ocr-models {
+    # PP-OCRv6 "small", Apache-2.0, as RapidOCR publishes it on PyPI: a wheel is a zip that never
+    # changes, pinned by hash. Hugging Face, where they come from, turns away busy build machines.
+    out=desktop/src-tauri/ocr
+    if exists $out/detect.onnx && exists $out/recognise.onnx {
+        echo "the models that read prints are already in place"
+        return
+    }
+    sum=2ee479ab844a802aaffb22b8dd3ae05b5a5f73094578cfdd533c16bf8431a31d
+    mkdir $out
+    mkdir target/sidecars
+    download https://files.pythonhosted.org/packages/95/6b/9867b4316ef83931a631470c9a79145a4f1206866085363b012b7bf58c75/rapidocr-3.10.1-py3-none-any.whl target/sidecars/rapidocr.zip --sha256 $sum
+    extract target/sidecars/rapidocr.zip $out --member PP-OCRv6_det_small.onnx --flatten
+    extract target/sidecars/rapidocr.zip $out --member PP-OCRv6_rec_small.onnx --flatten
+    move $out/PP-OCRv6_det_small.onnx $out/detect.onnx
+    move $out/PP-OCRv6_rec_small.onnx $out/recognise.onnx
+    remove target/sidecars/rapidocr.zip
+    echo "installed the models that read prints"
 }
 
 # Fetch Tauri's GStreamer plugin for asset:// playback into the Linux packages: gst-plugin <triple>.

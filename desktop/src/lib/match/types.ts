@@ -19,6 +19,7 @@ export interface MatchTeam {
 	players: string[]
 	/** The substitutes, when they were given apart. */
 	bench?: string[]
+	coach?: string
 }
 
 export type OfficialRole = 'referee' | 'assistant1' | 'assistant2' | 'fourth' | 'var' | 'avar'

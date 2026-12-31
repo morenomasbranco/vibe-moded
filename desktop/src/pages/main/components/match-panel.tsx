@@ -3,6 +3,7 @@ import MatchSetupForm from '~/components/match/match-setup-form'
 import { Button } from '~/components/ui/button'
 import { SoccerBall } from '~/icons/soccer-ball'
 import { usePersisted } from '~/lib/config-store'
+import { remember } from '~/lib/match/print/known'
 import { adoptRecording, armMatch, disarmMatch, emptySetup, matchName, useMatchSession } from '~/lib/match/session'
 import type { MatchSetup } from '~/lib/match/types'
 import { useRecordingState } from '~/providers/recording'
@@ -21,6 +22,7 @@ export default function MatchPanel() {
 	useRecordingPanel()
 
 	async function start() {
+		remember(setup)
 		armMatch(setup)
 		if (!(await recording.startRecord(matchName(setup)))) disarmMatch()
 	}
@@ -30,7 +32,12 @@ export default function MatchPanel() {
 		return (
 			<div className="flex w-full flex-col gap-5 py-6">
 				<MatchSetupForm setup={setup} onChange={setSetup} />
-				<Button onClick={() => adoptRecording(sessionId, setup)} className="h-10 w-full rounded-xl">
+				<Button
+					onClick={() => {
+						remember(setup)
+						adoptRecording(sessionId, setup)
+					}}
+					className="h-10 w-full rounded-xl">
 					<SoccerBall className="h-4 w-4" />
 					{m.matchFollowRecording()}
 				</Button>

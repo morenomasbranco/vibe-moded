@@ -15,6 +15,7 @@ mod handoff;
 mod keepawake;
 mod logging;
 mod meeting_prompt;
+mod ocr;
 mod recorder;
 mod recording_indicator;
 mod server;
@@ -166,6 +167,8 @@ async fn main() -> Result<()> {
             cmd::live_transcribe::transcribe_live_preview,
             cmd::live_transcribe::remove_live_piece,
             cmd::live_transcribe::discard_live_preview,
+            cmd::ocr::read_picture,
+            cmd::ocr::read_copied_picture,
             cmd::offline_translation::offline_translation_files,
             cmd::offline_translation::offline_translation_languages,
             recorder::complete_recording,

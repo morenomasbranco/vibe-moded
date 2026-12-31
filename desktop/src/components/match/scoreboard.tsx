@@ -16,6 +16,8 @@ interface Props {
 	names: Record<Side, string>
 	/** The competition and the stadium, as the user gave them. */
 	about: string[]
+	/** Of each team, when they are to be shown. */
+	coaches: Partial<Record<Side, string>>
 	/** The match clock; null when it is not known, or the match is not being recorded any more. */
 	clock: MatchMinute | null
 	phase: MatchPhase
@@ -25,7 +27,7 @@ interface Props {
 	onPhase: (step: PhaseStep) => void
 }
 
-function Team({ side, name, analysis }: { side: Side; name: string; analysis: MatchAnalysis }) {
+function Team({ side, name, coach, analysis }: { side: Side; name: string; coach?: string; analysis: MatchAnalysis }) {
 	const scorers = scorersOf(analysis.events, side)
 	const reds = analysis.stats[side].redCards
 	const home = side === 'home'
@@ -40,6 +42,11 @@ function Team({ side, name, analysis }: { side: Side; name: string; analysis: Ma
 				))}
 				<SideMark side={side} />
 			</div>
+			{coach && (
+				<p dir="auto" className="max-w-full text-xs leading-4 break-words text-muted-foreground">
+					<span className="text-muted-foreground/75">{m.matchCoach()}:</span> {coach}
+				</p>
+			)}
 			{scorers.length > 0 && (
 				<ul lang="pt-PT" dir="ltr" className={cn('space-y-0.5 text-xs leading-4 text-muted-foreground', home ? 'text-end' : 'text-start')}>
 					{scorers.map((scorer) => (
@@ -54,7 +61,7 @@ function Team({ side, name, analysis }: { side: Side; name: string; analysis: Ma
 }
 
 /** The score, the clock and the numbers of the match. */
-export default function Scoreboard({ analysis, names, about, clock, phase, live, onEditTeams, onClock, onPhase }: Props) {
+export default function Scoreboard({ analysis, names, about, coaches, clock, phase, live, onEditTeams, onClock, onPhase }: Props) {
 	const { score } = analysis
 	const penalties = shootoutScore(analysis.events)
 	const played = analysis.events.some((event) => !event.provisional)
@@ -82,7 +89,7 @@ export default function Scoreboard({ analysis, names, about, clock, phase, live,
 
 			{/* Home is on the left whatever way the app reads: that is how a scoreboard is read. */}
 			<div dir="ltr" className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-x-4 @[640px]/match:gap-x-6">
-				<Team side="home" name={names.home} analysis={analysis} />
+				<Team side="home" name={names.home} coach={coaches.home} analysis={analysis} />
 				<div className="flex flex-col items-center gap-1">
 					<p className="flex h-10 items-center gap-2.5 text-4xl font-semibold tracking-[-0.03em] tabular-nums">
 						<span className="sr-only">
@@ -108,7 +115,7 @@ export default function Scoreboard({ analysis, names, about, clock, phase, live,
 						phase !== 'before' && <p className="text-xs leading-5 text-muted-foreground">{phaseLabel[phase]()}</p>
 					)}
 				</div>
-				<Team side="away" name={names.away} analysis={analysis} />
+				<Team side="away" name={names.away} coach={coaches.away} analysis={analysis} />
 			</div>
 
 			{played && (

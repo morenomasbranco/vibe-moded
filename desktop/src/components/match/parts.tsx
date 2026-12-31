@@ -9,6 +9,9 @@ import { m } from '~/paraglide/messages.js'
 /** The label above a field. */
 export const eyebrow = 'block text-[11px] leading-4 font-medium tracking-[0.08em] text-muted-foreground uppercase'
 
+/** Whether the scoreboard shows the ground and the coaches, in the app's settings. */
+export const SHOW_DETAILS = 'match.showDetails'
+
 export function ToolButton({
 	label,
 	pressed,

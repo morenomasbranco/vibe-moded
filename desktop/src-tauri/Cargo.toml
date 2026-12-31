@@ -85,6 +85,10 @@ hex = "0.4"
 # The updater keeps a downloaded package on disk between runs and checks its signature again before use
 minisign-verify = "0.2"
 base64 = "0.22"
+# Reads the prints that fill in a match (ocr/): runs the two models, in plain Rust on every system
+rten = "0.28"
+rten-tensor = "0.28"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "tiff", "bmp"] }
 
 [dev-dependencies]
 # Reads the recorder's WAV files back in tests, as an independent check of its own headers

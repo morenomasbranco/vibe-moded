@@ -34,7 +34,7 @@ export const PORTUGAL: TeamGroup = {
 		['Feirense', 'o', 'cd feirense, clube desportivo feirense', 'feirence', 'fogaceiros', '', 'Estádio Marcolino de Castro', 'Santa Maria da Feira'],
 		['Felgueiras', 'o', 'fc felgueiras, felgueiras 1932, fc felgueiras 1932', '', 'felgueirenses', '', 'Estádio Dr. Machado de Matos', 'Felgueiras'],
 		['Leixões', 'o', 'leixoes sc, leixoes sport club', 'bebes do mar', 'leixonenses, matosinhenses', '', 'Estádio do Mar', 'Matosinhos'],
-		['Lusitânia de Lourosa', 'o', 'lusitania lourosa, lusitania, lourosa, lusitania fc, lusitania de lourosa fc', '', 'lusitanistas', '', '', 'Lourosa'],
+		['Lusitânia de Lourosa', 'o', 'lusitania lourosa, lusitania, lourosa, lusitania fc, lusitania de lourosa fc', '', 'lusitanistas', '', 'Estádio do Lusitânia de Lourosa FC', 'Lourosa'],
 		['Penafiel', 'o', 'fc penafiel, futebol clube de penafiel', '', 'penafidelenses, durienses', '', 'Estádio Municipal 25 de Abril', 'Penafiel'],
 		['Portimonense', 'o', 'portimonense sc, portimonense sporting clube', 'portimonence', 'alvinegros, algarvios*', '', 'Portimão Estádio', 'Portimão'],
 		['Torreense', 'o', 'scu torreense, sc uniao torreense, uniao torreense', 'torriense, torreence', '', '', 'Estádio Manuel Marques', 'Torres Vedras'],

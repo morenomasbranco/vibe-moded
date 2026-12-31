@@ -3,9 +3,11 @@ import { ErrorBoundary } from 'react-error-boundary'
 import { toast } from 'sonner'
 import { Button } from '~/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '~/components/ui/dialog'
+import { usePersisted } from '~/lib/config-store'
 import { analyseMatch } from '~/lib/match/analyse'
 import { writeChronicle } from '~/lib/match/chronicle/write'
-import { useOfferedSheets } from '~/lib/match/sheet/inbox'
+import { useOfferedPrints } from '~/lib/match/print/inbox'
+import { remember } from '~/lib/match/print/known'
 import { teamProfile } from '~/lib/match/teams'
 import type { MatchCorrections, MatchDocument, MatchEvent, MatchPhase, MatchSetup, NarrationLine, Side } from '~/lib/match/types'
 import { cn } from '~/lib/style'
@@ -35,7 +37,7 @@ import EventEditor from './event-editor'
 import { UNNAMED_TEAMS, describeEvent, minuteLabel, type TeamLabels } from './event-text'
 import MatchSetupForm from './match-setup-form'
 import MomentumChart from './momentum-chart'
-import { Segmented } from './parts'
+import { Segmented, SHOW_DETAILS } from './parts'
 import Scoreboard from './scoreboard'
 import Timeline from './timeline'
 
@@ -74,11 +76,12 @@ function Report({ document, onChange, live, nowMs, provisional }: Props) {
 	const [tab, setTab] = useState<'summary' | 'chronicle'>('summary')
 	const [editing, setEditing] = useState<MatchEvent | 'new' | null>(null)
 	const [editingTeams, setEditingTeams] = useState(false)
-	// A match sheet dropped on the window goes to the form, which reads it.
-	const sheets = useOfferedSheets()
+	// A print dropped on the window goes to the form, which reads it.
+	const prints = useOfferedPrints()
 	useEffect(() => {
-		if (sheets.length > 0) setEditingTeams(true)
-	}, [sheets])
+		if (prints.length > 0) setEditingTeams(true)
+	}, [prints])
+	const [showDetails] = usePersisted(SHOW_DETAILS, true)
 
 	const analysis = useMemo(() => analyseMatch(lines, setup, corrections, null), [lines, setup, corrections])
 	const spoken = useDeferredValue(provisional)
@@ -202,7 +205,8 @@ function Report({ document, onChange, live, nowMs, provisional }: Props) {
 				<Scoreboard
 					analysis={analysis}
 					names={names}
-					about={[setup.competition.trim(), setup.stadium.trim(), referee ? `${m.matchReferee()}: ${referee}` : '']}
+					about={[setup.competition.trim(), showDetails ? setup.stadium.trim() : '', referee ? `${m.matchReferee()}: ${referee}` : '']}
+					coaches={showDetails ? { home: setup.home.coach?.trim(), away: setup.away.coach?.trim() } : {}}
 					clock={live && nowMs !== null ? clock : null}
 					phase={clock?.phase ?? analysis.phase}
 					live={live}
@@ -261,6 +265,7 @@ function Report({ document, onChange, live, nowMs, provisional }: Props) {
 				<TeamsDialog
 					setup={setup}
 					onSave={(edited) => {
+						remember(edited)
 						change(() => ({ setup: edited }))
 						setEditingTeams(false)
 					}}
@@ -321,7 +326,7 @@ function TeamsDialog({ setup, onSave, onClose }: { setup: MatchSetup; onSave: (s
 						event.preventDefault()
 						onSave(draft)
 					}}>
-					<MatchSetupForm setup={draft} onChange={setDraft} showSquads />
+					<MatchSetupForm setup={draft} onChange={setDraft} started />
 					<DialogFooter className="mt-6">
 						<Button type="button" variant="ghost" size="sm" onClick={onClose}>
 							{m.cancel()}

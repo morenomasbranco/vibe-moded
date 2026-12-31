@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { m } from '~/paraglide/messages.js'
 import * as config from '~/lib/config'
 import { pathToNamedPath } from '~/lib/fs'
-import { isSheet, offerSheets } from '~/lib/match/sheet/inbox'
+import { isPrint, offerPrints } from '~/lib/match/print/inbox'
 import { listInstalledModels, type InstalledModel } from '~/lib/model'
 import { notifyTranscriptsChanged } from '~/lib/transcripts-store'
 import type { NamedPath, ProjectSource } from '~/lib/types'
@@ -136,16 +136,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 	const dragging = useDropTarget(
 		useCallback(
 			(paths: string[]) => {
-				// Added: a PDF is a match sheet, for the "Jogo" tab or for the match on screen.
-				const sheets = paths.filter(isSheet)
-				if (sheets.length > 0) {
+				// Added: a picture is a print of a match, for the "Jogo" tab or for the match on screen.
+				const prints = paths.filter(isPrint)
+				if (prints.length > 0) {
 					const idle = modeRef.current === 'idle'
-					if (!offerSheets(sheets, idle) && !idle) toast.info(m.matchSheetOpenTab(), { position: 'bottom-center' })
+					if (!offerPrints(prints, idle) && !idle) toast.info(m.matchPrintOpenTab(), { position: 'bottom-center' })
 					if (idle) setPanel('match')
 				}
-				const media = paths.filter((path) => !isSheet(path))
+				const media = paths.filter((path) => !isPrint(path))
 				if (media.length === 0) return
-				if (sheets.length === 0) setPanel('none')
+				if (prints.length === 0) setPanel('none')
 				void enqueuePaths(media, 'file')
 			},
 			[enqueuePaths],
