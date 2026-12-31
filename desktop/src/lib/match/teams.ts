@@ -113,6 +113,31 @@ function teamIndex() {
 	return index
 }
 
+/** The groups of clubs, by the code of the country they play in. */
+const PEOPLES: Record<string, string> = {
+	es: 'espanhóis',
+	'gb-eng': 'ingleses',
+	it: 'italianos',
+	de: 'alemães',
+	fr: 'franceses',
+	nl: 'neerlandeses',
+	be: 'belgas',
+	tr: 'turcos',
+	gr: 'gregos',
+	'gb-sct': 'escoceses',
+	br: 'brasileiros',
+	ar: 'argentinos',
+	sa: 'sauditas',
+}
+
+/** How a club of that country is written here: in Spain "Atlético" is the one of Madrid, and in Portugal another. */
+export function clubIn(name: string, country: string): string | null {
+	const group = country === 'pt' ? PORTUGAL : [...EUROPE, ...WORLD_CLUBS].find(({ people }) => people && people === PEOPLES[country])
+	const key = plainName(name)
+	const own = (row: TeamRow) => [row[0], ...list(row[2])].map(plainName)
+	return key ? (group?.rows.find((row) => own(row).includes(key))?.[0] ?? null) : null
+}
+
 function find(name: string): TeamEntry | null {
 	const { exact, loose } = teamIndex()
 	const key = plainName(name)

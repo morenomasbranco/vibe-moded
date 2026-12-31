@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { usePersisted } from '~/lib/config-store'
 import { analyseMatch } from '~/lib/match/analyse'
 import { writeChronicle } from '~/lib/match/chronicle/write'
-import { useOfferedPrints } from '~/lib/match/print/inbox'
+import { useOffers } from '~/lib/match/print/inbox'
 import { remember } from '~/lib/match/print/known'
 import { teamProfile } from '~/lib/match/teams'
 import type { MatchCorrections, MatchDocument, MatchEvent, MatchPhase, MatchSetup, NarrationLine, Side } from '~/lib/match/types'
@@ -77,7 +77,7 @@ function Report({ document, onChange, live, nowMs, provisional }: Props) {
 	const [editing, setEditing] = useState<MatchEvent | 'new' | null>(null)
 	const [editingTeams, setEditingTeams] = useState(false)
 	// A print dropped on the window goes to the form, which reads it.
-	const prints = useOfferedPrints()
+	const prints = useOffers()
 	useEffect(() => {
 		if (prints.length > 0) setEditingTeams(true)
 	}, [prints])

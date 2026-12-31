@@ -262,12 +262,13 @@ export default function IdleHero() {
 	return (
 		// One optical column: pills, active source and quiet row all span max-w-xl with a 20px rhythm.
 		// The extra bottom padding lifts the column above the true centre — optically centred reads better.
-		<div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-5 px-6 pt-4 pb-[30vh]">
+		// The match tab may be wider: it has the matches to come beside its form.
+		<div className={cn('mx-auto flex w-full flex-1 flex-col justify-center gap-5 px-6 pt-4 pb-[30vh]', panel === 'match' ? 'max-w-5xl' : 'max-w-xl')}>
 			{/* Joined source switcher: one control, three keys; the active source replaces the drop area. */}
 			{switcher}
 
 			{/* Fixed-height slot sized to the drop zone so switching sources never moves the pills or the quiet row. */}
-			<div className="flex min-h-[220px] w-full flex-col justify-center">
+			<div className="@container flex min-h-[220px] w-full flex-col justify-center">
 				<AnimatePresence mode="wait" initial={false}>
 					{panel === 'none' ? (
 						<motion.button
@@ -308,14 +309,19 @@ export default function IdleHero() {
 							exit={{ opacity: 0, y: -6 }}
 							transition={{ duration: 0.18, ease: 'easeOut' }}
 							// Same footprint as the drop zone so the composition stays anchored.
-							className="flex min-h-[220px] w-full flex-col justify-center rounded-[1.25rem] border border-border bg-muted/30 px-7">
+							className={cn(
+								'flex min-h-[220px] w-full flex-col justify-center',
+								panel !== 'match' && 'rounded-[1.25rem] border border-border bg-muted/30 px-7',
+							)}>
 							{panel === 'record' ? <RecordPanel /> : panel === 'match' ? <MatchPanel /> : <LinkPanel />}
 						</motion.div>
 					)}
 				</AnimatePresence>
 			</div>
 
-			<QuietRow />
+			<div className="mx-auto w-full max-w-xl">
+				<QuietRow />
+			</div>
 		</div>
 	)
 }

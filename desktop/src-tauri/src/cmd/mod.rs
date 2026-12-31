@@ -6,6 +6,7 @@ pub mod config_file;
 pub mod download;
 mod download_transfer;
 pub mod files;
+pub mod fixtures;
 pub mod handoff_cmd;
 pub mod keepawake_cmd;
 pub mod live_transcribe;

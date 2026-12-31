@@ -1,12 +1,16 @@
-/** Added: prints dropped on the window, on their way to the form that reads them. */
+/** Added: prints dropped on the window, and the match picked from the list, on their way to the form. */
 import { useSyncExternalStore } from 'react'
+import type { Fixture } from '../fixtures/fixtures'
 
-const NONE: string[] = []
+/** The path of a print, or a match to come. */
+export type Offer = string | Fixture
+
+const NONE: Offer[] = []
 let waiting = NONE
 const readers = new Set<() => void>()
 
-function set(paths: string[]) {
-	waiting = paths
+function set(offers: Offer[]) {
+	waiting = offers
 	readers.forEach((reader) => reader())
 }
 
@@ -17,10 +21,13 @@ export function offerPrints(paths: string[], keep: boolean) {
 	return heard
 }
 
-export function takePrints() {
-	const paths = waiting
-	if (paths.length > 0) set(NONE)
-	return paths
+/** The last one picked is the one meant. */
+export const offerFixture = (fixture: Fixture) => set([...waiting.filter((offer) => typeof offer === 'string'), fixture])
+
+export function takeOffers() {
+	const offers = waiting
+	if (offers.length > 0) set(NONE)
+	return offers
 }
 
 function subscribe(reader: () => void) {
@@ -30,7 +37,7 @@ function subscribe(reader: () => void) {
 	}
 }
 
-export function useOfferedPrints() {
+export function useOffers() {
 	return useSyncExternalStore(subscribe, () => waiting)
 }
 

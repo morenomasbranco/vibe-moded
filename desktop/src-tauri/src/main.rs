@@ -169,6 +169,8 @@ async fn main() -> Result<()> {
             cmd::live_transcribe::discard_live_preview,
             cmd::ocr::read_picture,
             cmd::ocr::read_copied_picture,
+            cmd::fixtures::upcoming_matches,
+            cmd::fixtures::match_facts,
             cmd::offline_translation::offline_translation_files,
             cmd::offline_translation::offline_translation_languages,
             recorder::complete_recording,
